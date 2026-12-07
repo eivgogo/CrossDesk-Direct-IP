@@ -328,7 +328,10 @@ bool GuiRuntime::PublishSharedIdentity(bool include_config) {
 
 int GuiRuntime::CreateConnectionPeer() {
   // The managed frontend peer is a local IPC proxy and never calls MiniRtcInit.
-  if (!managed_host_frontend_ && !IdConnectionsAllowed()) return 0;
+  // ID connections require an explicitly configured server; never fall back to
+  // a built-in public endpoint or relay.
+  if (!managed_host_frontend_ &&
+      (!IdConnectionsAllowed() || !config_center_->HasIdServer())) return 0;
   if (!managed_host_frontend_ && !config_center_->HasValidSignalingProxy()) {
     signal_status_ = MiniRtcSignalStatus::MiniRtcSignalFailed;
     return -1;
@@ -344,7 +347,13 @@ int GuiRuntime::CreateConnectionPeer() {
   std::string signal_server_ip;
   int signal_server_port;
 
-  if (config_center_->IsSelfHosted()) {
+  if (managed_host_frontend_) {
+    // The managed frontend peer is a local IPC proxy and never calls MiniRtcInit.
+    // Keep a valid loopback placeholder instead of an empty public endpoint.
+    signal_server_ip = "127.0.0.1";
+    signal_server_port = 1;
+    params_.user_id = client_id_with_password_;
+  } else {
     signal_server_ip = config_center_->GetSignalServerHost();
     signal_server_port = config_center_->GetSignalServerPort();
 
@@ -379,11 +388,6 @@ int GuiRuntime::CreateConnectionPeer() {
       LOG_INFO(
           "Using empty id for self-hosted server, server will assign new id");
     }
-  } else {
-    signal_server_ip = config_center_->GetDefaultServerHost();
-    signal_server_port = config_center_->GetDefaultSignalServerPort();
-    settings_.ActivateCachedPublicIdentity();
-    params_.user_id = client_id_with_password_;
   }
 
   const bool self_hosted = config_center_->IsSelfHosted();

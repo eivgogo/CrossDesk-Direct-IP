@@ -111,6 +111,7 @@ void ConfigureLinuxCaCerts(httplib::Client* cli) {
 }  // namespace
 
 UpdateCheckResult CheckUpdate() {
+  if (kUpdateServerHost[0] == '\0') return UpdateCheckError::Failed;
   httplib::Client cli(std::string("https://") + kUpdateServerHost);
 
   cli.set_connection_timeout(5);

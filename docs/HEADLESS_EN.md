@@ -1,5 +1,7 @@
 # Linux headless operation
 
+> **This branch is direct-IP only; headless mode is unavailable.** Headless operation depends on the removed ID signaling service and exits when direct-IP-only is configured.
+
 [README](../README.md) · [中文](HEADLESS.md)
 
 CrossDesk can reuse an existing X11 desktop or create a separate Xvfb desktop on a Linux host without a monitor. Capture, input, cursor and clipboard use the same display.
@@ -70,7 +72,7 @@ Choose `h264`, `h265`, or `av1`. The default, `h265`, prefers H.265 when both pe
 | `codec` | `h264` / `h265` / `av1` | Reconnect after saving |
 | `turn` | `off` / `auto` / `udp` / `tcp` | Reconnect; UDP/TCP force relay use |
 | `signaling_proxy` | An HTTP proxy such as `proxy.example:8080`, or `off` for direct access | Reconnects to the ID server through the selected route |
-| `server_host` | Hostname, IP, or HTTPS/WSS signaling URL, with optional path and explicit port | Reconnect if self-hosting is enabled; otherwise saved for later |
+| `server_host` | Hostname, IP, or HTTPS/WSS signaling URL, with optional path and explicit port | Use together with `self_hosted on`; the client has no built-in default server |
 | `server_port` | `1`–`65535` | Same as server host |
 | `self_hosted` | `on` / `off` | Configure host/port first, then enable; reconnect |
 | `privacy` | `on` / `off` | Off by default. Enable it to turn on the privacy screen on subsequent connections. |
@@ -90,7 +92,7 @@ settings set codec av1
 settings set file_path /home/user/Received Files
 ```
 
-Connection settings cannot change while a remote session is connected/connecting or a password change is unresolved. Switching signaling servers may change the device identity; use `status` after reconnection. Quality/frame rate are controlled by the viewer, and headless Linux capture uses X11; those options are not additional mutable global settings.
+Headless Linux has no direct-IP listener, so a first run starts in ID mode instead of the GUI's IP-only default; you still need to configure and enable a self-hosted server before it can connect. Connection settings cannot change while a remote session is connected/connecting or a password change is unresolved. Switching signaling servers may change the device identity; use `status` after reconnection. Quality/frame rate are controlled by the viewer, and headless Linux capture uses X11; those options are not additional mutable global settings.
 
 Password changes require a signaling connection. The console reports submission, server confirmation and reconnection, using the GUI's existing persistence and timeout recovery flow. Invalid input, offline changes and pending requests produce concise messages. A password change reconnects the host.
 

@@ -13,15 +13,15 @@
 
 namespace crossdesk {
 
-// Include the identity namespace as well as the effective endpoint. Editing
-// an inactive self-hosted endpoint must not disconnect the public server.
+// Include the identity namespace as well as the effective endpoint. There is
+// no built-in public server: an empty tuple host/port means ID connections are
+// unavailable until the user configures and enables their own server.
 inline auto GetSignalServerSettings(const ConfigCenter& config) {
-  const bool self_hosted = config.IsSelfHosted();
+  const bool configured = config.HasIdServer();
   return std::make_tuple(
-      self_hosted,
-      self_hosted ? config.GetSignalServerHost() : config.GetDefaultServerHost(),
-      self_hosted ? config.GetSignalServerPort()
-                  : config.GetDefaultSignalServerPort());
+      configured,
+      configured ? config.GetSignalServerHost() : std::string{},
+      configured ? config.GetSignalServerPort() : 0);
 }
 
 // The proxy changes the signaling route, but does not change the ID namespace.

@@ -59,7 +59,7 @@ export class MobileState {
   privacyAvailable: boolean = false;
   modal: string = '';
   notice: string = '';
-  server: string = 'api.crossdesk.cn';
+  server: string = '';
   signalingProxy: string = '';
   port: string = '9099';
   remote: string = '';
@@ -189,7 +189,7 @@ export class MobileController {
     this.context = context; this.store = new MobileStore(context);
     this.resolutionStore = new RemoteResolutionStore((key: string) => this.store.text(key, '[]'),
       (key: string, value: string) => this.store.put(key, value));
-    this.state.consent = this.store.flag('consent'); this.state.server = this.store.text('server', 'api.crossdesk.cn');
+    this.state.consent = this.store.flag('consent'); this.state.server = this.store.text('server', '');
     this.state.signalingProxy = this.store.text('signalingProxy');
     this.state.port = this.store.text('port', '9099'); this.state.remote = this.store.text('lastRemote');
     this.selectProfile('');
@@ -250,6 +250,7 @@ export class MobileController {
   destroy(): void { this.foreground = false; this.end(''); this.stopSignal(); this.platform.dispose(); if (this.timer >= 0) clearInterval(this.timer); this.timer = -1; }
   private async ensureSignal(): Promise<void> {
     if (!this.foreground || !this.state.consent || this.started || this.starting) return;
+    if (!this.state.server) { this.state.signal = -1; this.state.signalText = tr("未连接"); return; }
     this.starting = true; const session = ++this.session, scope = this.scope();
     try {
       let identity = await this.store.secret(`identity:${scope}`);
@@ -277,8 +278,8 @@ export class MobileController {
   }
   reconnect(): void { if (!this.state.consent) { this.state.modal = 'consent'; return; } this.stopSignal(); this.ensureSignal(); }
   saveSettings(server: string, port: string, proxy: string = this.state.signalingProxy): boolean {
-    server = server.trim(); const number = Number(port);
-    if (!server || server.length > 253 || /[\s/@?#]/.test(server) || !Number.isInteger(number) || number < 1 || number > 65535) {
+    server = server.trim(); const number = port.trim() ? Number(port) : 9099;
+    if (server && (server.length > 253 || /[\s/@?#]/.test(server) || !Number.isInteger(number) || number < 1 || number > 65535)) {
       this.toast(tr("请输入有效的服务器地址和端口")); return false;
     }
     const normalized = proxy === '' ? '' : bridge.mobileNormalizeProxy(proxy);
@@ -346,6 +347,7 @@ export class MobileController {
       id = endpoint; this.state.remote = endpoint;
     }
     if (!this.state.consent) { this.state.modal = 'consent'; return; }
+    if (!id.includes(':') && !this.state.server) { this.toast(tr("请输入有效的服务器地址和端口")); return; }
     const epoch = ++this.uiEpoch, scope = this.scope();
     this.passwordLookupEpoch = epoch;
     this.state.password = ''; this.state.notice = '';

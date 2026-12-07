@@ -337,23 +337,19 @@ struct SignalServerConfiguration: Equatable {
     var historyEndpoint: String { CrossDeskRTCBridge.historyEndpoint(host, port: signalPort) }
     var history: ConnectionHistory { ConnectionHistory(endpoint: historyEndpoint) }
 
-    static let official = Self(host: "api.crossdesk.cn", signalPort: 9099)
+    // No built-in public server. An empty host keeps direct IP available and
+    // requires the user to configure a self-hosted server for ID connections.
+    static let official = Self(host: "", signalPort: 9099)
     private static let customServerKey = "crossdesk.mobile.custom-signal-server"
 
     static func loadCustom() -> Self? {
-        guard let saved = UserDefaults.standard.dictionary(forKey: customServerKey),
-              let host = (saved["host"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !host.isEmpty,
-              let port = saved["port"] as? Int, (1...65535).contains(port) else { return nil }
-        return Self(host: host, signalPort: port)
+        // Self-hosted signaling is not supported in this build.
+        return nil
     }
 
     static func saveCustom(_ server: Self?) {
-        if let server {
-            UserDefaults.standard.set(["host": server.host, "port": server.signalPort], forKey: customServerKey)
-        } else {
-            UserDefaults.standard.removeObject(forKey: customServerKey)
-        }
+        // Self-hosted signaling is not supported in this build.
+        _ = server
     }
 }
 
@@ -684,32 +680,9 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
     }
 
     func setNetworkSettings(server: SignalServerConfiguration?, proxy: String) {
-        let proxyChanged = proxy != signalingProxy
-        guard server != customServer || proxyChanged else { return }
-        SignalServerConfiguration.saveCustom(server)
-        customServer = server
-        UserDefaults.standard.set(proxy, forKey: Self.proxyKey)
-        signalingProxy = proxy
-        let selected = (server ?? .official).history
-        if selected != history || proxyChanged {
-            if !canStartConnection { resetConnection() }
-            if bridgeConfiguration != nil {
-                bridge.stopNetworking()
-                bridgeConfiguration = nil
-            }
-        }
-        if selected != history {
-            activeHistory = nil
-            activeRemoteID = ""
-            shouldCaptureThumbnail = false
-            pendingRememberPassword = false
-            password = ""
-            remoteID = ""
-            history = selected
-            recentConnections = selected.load()
-            invalidatePresence()
-        }
-        configureBridge()
+        // Self-hosted signaling and HTTP proxy are not supported in this build.
+        _ = server
+        _ = proxy
     }
 
     @discardableResult
@@ -956,36 +929,11 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         guard hasNetworkConsent, isConnected, remoteHostInfoReceived,
               !remoteVersionCheckAttempted else { return }
         remoteVersionCheckAttempted = true
+        // This build has no official release service. Keep the local legacy-peer
+        // notice, but do not fetch release metadata over the network.
         if remoteAppVersion.isEmpty {
             remoteUpdateMessage = Self.remoteUpdateNotice
-            return
         }
-        let generation = remoteVersionCheckGeneration
-        let appVersion = remoteAppVersion
-        // Only public release metadata is fetched; no peer ID or version is sent.
-        let url = URL(string: "https://version.crossdesk.cn/version.json")!
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData,
-                                 timeoutInterval: 15)
-        remoteVersionCheckTask = URLSession.shared.dataTask(with: request) {
-            [weak self] data, response, error in
-            let latest: String?
-            if error == nil, let data,
-               (response as? HTTPURLResponse)?.statusCode == 200 {
-                latest = CrossDeskRTCBridge.availableUpdate(appVersion: appVersion,
-                                                            releaseJSON: data)
-            } else {
-                latest = nil
-            }
-            DispatchQueue.main.async { [weak self] in
-                guard let self,
-                      self.remoteVersionCheckGeneration == generation,
-                      self.isConnected else { return }
-                self.remoteVersionCheckTask = nil
-                guard latest != nil else { return }
-                self.remoteUpdateMessage = Self.remoteUpdateNotice
-            }
-        }
-        remoteVersionCheckTask?.resume()
     }
 
     private func credentialAccount(for remoteID: String) -> String {

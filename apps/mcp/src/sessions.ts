@@ -501,6 +501,7 @@ export class Sessions {
     initialControl = mode === "control",
   ): Promise<Data> {
     if (this.closing) throw new Failure("SESSION_CLOSED");
+    if (!d.server) throw new Failure("SERVER_REQUIRED");
     const established = [...this.active.values()].filter((s) => !s.connecting && !s.closing).length;
     if (established + this.connecting.size >= 8) throw new Failure("SESSION_LIMIT");
     const controller = new AbortController();

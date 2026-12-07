@@ -609,7 +609,7 @@ export component MainWindow inherits Window {
     in property <string> local-password: "";
     in property <bool> ip-direct-enabled: true;
     in property <bool> id-connections-blocked;
-    in property <int> network-mode-saved: 2;
+    in property <int> network-mode-saved: 1;
     in property <bool> network-mode-editable: true;
     private property <bool> ip-only-saved: root.network-mode-saved == 1;
     in property <bool> can-change-ip-only;
@@ -650,7 +650,7 @@ export component MainWindow inherits Window {
         if !root.lan-open { root.lan-access-password = ""; }
         if root.lan-open { root.gallery-action("release", ""); }
     }
-    in-out property <bool> lan-mode;
+    in-out property <bool> lan-mode: true;
     callback connection-mode-changed(bool);
     changed lan-mode => {
         root.recent-tooltip-visible = false;
@@ -892,6 +892,8 @@ export component MainWindow inherits Window {
         : root.update-install-failed && !root.update-install-busy ? UiStrings.retry-update : UiStrings.install-update;
     in property <UpdateCheckStatus> update-check-status: idle;
     in property <string> update-server-host;
+    // Official release checks are disabled; releases are downloaded manually.
+    in property <bool> update-check-enabled: false;
     private property <string> update-status-text:
         root.update-check-status == UpdateCheckStatus.checking ? UiStrings.checking-for-updates :
         root.update-check-status == UpdateCheckStatus.up-to-date ? UiStrings.up-to-date :
@@ -941,7 +943,7 @@ export component MainWindow inherits Window {
     in property <[string]> slint-backend-options;
     in-out property <int> slint-backend-index: 0;
     in-out property <int> codec-index: 0;
-    in-out property <int> network-mode-index: 2;
+    in-out property <int> network-mode-index: 1;
     out property <bool> ip-direct-enabled-draft: root.network-mode-index != 0;
     out property <bool> ip-only-draft: root.network-mode-index == 1;
     in-out property <bool> lan-listen-all-draft: true;
@@ -1567,24 +1569,10 @@ export component MainWindow inherits Window {
 
         // A compact application toolbar keeps global actions outside device cards.
         // Center the 28px buttons above the cards with 6px of space on each side.
-        connection-mode-switch := ModeSwitch {
-            visible: !root.gallery-mode && root.ip-direct-enabled && !root.id-connections-blocked;
-            x: 20px; y: 6px;
-            width: min(self.label-width, (controlled-button.visible ? controlled-button.x : menu-button.x)
-                - self.x - open-gallery-button.width - 16px);
-            enabled: !root.connection-pending && !root.lan-connecting;
-            checked: root.lan-mode;
-            left-label: GalleryStrings.texts[67];
-            right-label: GalleryStrings.texts[66];
-            tooltip: root.lan-mode ? GalleryStrings.texts[63] : GalleryStrings.texts[64];
-            accessible-label: GalleryStrings.texts[65];
-            z: 8;
-            toggled(lan) => { root.select-connection-mode(lan); }
-        }
         open-gallery-button := WorkbenchButton {
             visible: !root.gallery-mode;
-            x: connection-mode-switch.visible ? connection-mode-switch.x + connection-mode-switch.width + 8px : 20px;
-            y: connection-mode-switch.y;
+            x: 20px;
+            y: 6px;
             width: 80px; height: 28px;
             normal-background: white;
             text: GalleryStrings.texts[54];
@@ -3630,72 +3618,11 @@ export component MainWindow inherits Window {
                         }
                         SettingsGroup {
                             title: GalleryStrings.texts[116];
-                            rows: 5 + (proxy-row.stacked ? 1 : 0) + (root.can-change-ip-only ? 0 : 2);
-                            SettingsRow {
-                                label: GalleryStrings.texts[257]; label-reserve: mode-select.width + 28px;
-                                mode-select := SettingsSelect {
-                                    x: parent.width - self.width - 12px; y: 4px; width: 180px;
-                                    accessible-label: GalleryStrings.texts[257]; enabled: root.network-mode-editable;
-                                    model: [GalleryStrings.texts[258], GalleryStrings.texts[247], GalleryStrings.texts[259]];
-                                    enabled-options: [!root.ip-only-saved || root.can-change-ip-only,
-                                        root.can-change-ip-only || root.ip-only-saved,
-                                        !root.ip-only-saved || root.can-change-ip-only];
-                                    current-index <=> root.network-mode-index;
-                                }
-                            }
-                            if !root.can-change-ip-only: Rectangle {
-                                height: 72px;
-                                Text {
-                                    x: 12px; width: parent.width - 24px; height: 70px;
-                                    color: WorkbenchStyle.muted; font-size: 11px; wrap: word-wrap;
-                                    text: GalleryStrings.texts[249];
-                                }
-                            }
+                            rows: 1;
                             SettingsToggleRow {
                                 label: GalleryStrings.texts[206];
                                 checked <=> root.lan-listen-all-draft;
-                                enabled: root.ip-direct-enabled-draft;
-                            }
-                            SettingsToggleRow { label: UiStrings.force-relay; checked <=> root.force-relay-enabled; enabled: !root.settings-session-active && !root.ip-only-draft; }
-                            SettingsToggleRow {
-                                label: UiStrings.self-hosted;
-                                label-reserve: self-host-edit.width + 84px;
-                                checked <=> root.self-hosted-enabled; enabled: !root.settings-session-active && !root.ip-only-draft;
-                                self-host-edit := SettingsButton {
-                                    x: parent.width - self.width - 60px; y: 4px;
-                                    width: self-host-edit-metrics.preferred-width + 24px; height: 28px;
-                                    text: GalleryStrings.texts[118];
-                                    enabled: !root.settings-session-active && !root.ip-only-draft;
-                                    clicked => { root.self-host-settings-open = true; }
-                                    self-host-edit-metrics := Text {
-                                        visible: false; accessible-role: none;
-                                        text: parent.text; font-size: 12px;
-                                    }
-                                }
-                            }
-                            proxy-row := Rectangle {
-                                private property <bool> editable: !root.settings-session-active && !root.ip-only-draft;
-                                private property <length> field-width: max(180px, proxy-hint-metrics.preferred-width + 24px);
-                                private property <bool> stacked: proxy-label.preferred-width + self.field-width + 36px > self.width;
-                                height: self.stacked ? 72px : 36px;
-                                proxy-label := Text {
-                                    x: 12px; y: parent.stacked ? 6px : 0px;
-                                    width: parent.width - 24px - (parent.stacked ? 0px : parent.field-width + 12px);
-                                    height: parent.stacked ? 22px : parent.height;
-                                    text: UiStrings.signaling-proxy-label; font-size: 12px;
-                                    color: parent.editable ? #34445a : #9ba5b3; vertical-alignment: center;
-                                }
-                                proxy-hint-metrics := Text {
-                                    visible: false; accessible-role: none;
-                                    text: UiStrings.signaling-proxy-hint; font-size: 12px;
-                                }
-                                RoundedLineEdit {
-                                    x: parent.width - self.width - 12px; y: parent.stacked ? 32px : 4px;
-                                    width: parent.stacked ? parent.width - 24px : parent.field-width; height: 28px;
-                                    tint-opacity: 0.25;
-                                    text <=> root.signaling-proxy; enabled: parent.editable;
-                                    placeholder-text: UiStrings.signaling-proxy-hint;
-                                }
+                                divider: false;
                             }
                         }
                         SettingsGroup {
@@ -3911,46 +3838,6 @@ export component MainWindow inherits Window {
         pairing-input <=> root.trust-pairing-input;
         close => { root.trust-action("close", "", ""); root.trusted-devices-open = false; }
         action(action, id, key) => { root.trust-action(action, id, key); }
-    }
-
-    if root.self-host-settings-open: Rectangle {
-        background: #15223835;
-        z: 49;
-        TouchArea { clicked => { focus-sink.focus(); } }
-        DialogSurface {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: min(parent.width - 32px, max(360px, self-host-title.preferred-width + 36px));
-            height: root.self-host-settings-error == "" ? 266px : 322px;
-            border-radius: UiRadius.surface; outline-color: UiSurface.edge; background: #f8fafc;
-            TouchArea { clicked => { focus-sink.focus(); } }
-            self-host-title := Text {
-                x: 18px; y: 18px; width: parent.width - 36px; height: 24px;
-                text: UiStrings.self-hosted-settings; font-size: 16px; font-weight: 600; color: #22324a;
-                overflow: elide;
-            }
-            Text { x: 18px; y: 56px; width: parent.width - 36px; height: 20px; text: UiStrings.server-host; color: #34445a; font-size: 12px; overflow: elide; vertical-alignment: center; }
-            RoundedLineEdit {
-                x: 18px; y: 80px; width: parent.width - 36px; height: 30px;
-                surrounding-background: #f8fafc;
-                normal-outline-color: UiSurface.edge;
-                text <=> root.server-host;
-            }
-            Text { x: 18px; y: 120px; width: parent.width - 36px; height: 20px; text: UiStrings.server-port; color: #34445a; font-size: 12px; overflow: elide; vertical-alignment: center; }
-            RoundedLineEdit {
-                x: 18px; y: 144px; width: parent.width - 36px; height: 30px;
-                surrounding-background: #f8fafc;
-                normal-outline-color: UiSurface.edge;
-                text <=> root.server-port; input-type: InputType.number;
-            }
-            if root.self-host-settings-error != "": Text {
-                x: 18px; y: 186px; width: parent.width - 36px; height: 48px;
-                text: root.self-host-settings-error; color: #c53e3e; font-size: 11px; wrap: word-wrap;
-            }
-            SurfaceSeparator { x: 18px; y: parent.height - 66px; width: parent.width - 36px; height: 1px; outline-color: UiSurface.separator; }
-            SettingsButton { x: parent.width - 114px; y: parent.height - 50px; width: 92px; primary: true; text: UiStrings.ok; clicked => { if root.save-self-hosted-settings() { root.self-host-settings-open = false; } } }
-            SettingsButton { x: parent.width - 124px - self.width; y: parent.height - 50px; width: max(80px, self.label-width); text: UiStrings.cancel; clicked => { root.cancel-self-hosted-settings(); root.self-host-settings-open = false; } }
-        }
     }
 
     if root.release-welcome-open && root.main-unobstructed: Rectangle {
@@ -4179,12 +4066,6 @@ export component MainWindow inherits Window {
                 width: parent.width - 48px; height: self.preferred-height;
                 spacing: 16px;
                 SurfaceSeparator { height: 1px; outline-color: UiSurface.separator; }
-                if root.update-status-text != "": Text {
-                    text: root.update-status-text;
-                    color: (root.update-check-status == UpdateCheckStatus.failed || root.update-check-status == UpdateCheckStatus.certificate-error) ? #b3261e
-                        : root.update-check-status == UpdateCheckStatus.up-to-date ? WorkbenchStyle.success : WorkbenchStyle.muted;
-                    font-size: 12px; wrap: word-wrap;
-                }
                 HorizontalLayout {
                     alignment: end; spacing: 8px;
                     if root.update-available: WorkbenchButton {
@@ -4196,13 +4077,6 @@ export component MainWindow inherits Window {
                         enabled: !root.update-install-busy;
                         clicked => { root.open-download(); root.about-open = false; root.update-open = true; }
                         about-update-button-metrics := Text { visible: false; text: root.update-action-text; font-size: 12px; }
-                    }
-                    SettingsButton {
-                        width: max(116px, check-button-metrics.preferred-width + 24px);
-                        text: UiStrings.check-for-updates;
-                        enabled: root.update-check-status != UpdateCheckStatus.checking;
-                        clicked => { root.check-for-updates(); }
-                        check-button-metrics := Text { visible: false; text: UiStrings.check-for-updates; font-size: 12px; }
                     }
                     SettingsButton { width: 80px; primary: true; text: UiStrings.ok; clicked => { root.about-open = false; } }
                 }

@@ -23,7 +23,9 @@
 namespace crossdesk::updater {
 namespace {
 constexpr std::uint64_t kMaxPackageSize = 2ULL * 1024 * 1024 * 1024;
-constexpr const char* kDownloadOrigin = "https://downloads.crossdesk.cn";
+// No built-in official download origin. Version checks are disabled in this
+// build; releases are downloaded manually from the project release page.
+constexpr const char* kDownloadOrigin = "";
 
 std::string Hex(const unsigned char* data, std::size_t length) {
   constexpr char digits[] = "0123456789abcdef";
@@ -154,7 +156,7 @@ std::string DownloadUrl(const std::string& manifest, const std::string& platform
     if (download.at("version") == version && download.at("filename") == filename &&
         download.at("url") == url) return url;
   } catch (const std::exception&) {}
-  return "https://crossdesk.cn";
+  return "https://github.com/kunkundi/crossdesk/releases";
 }
 
 std::string SignedDownload(const std::string& manifest, const std::string& platform) {

@@ -306,7 +306,7 @@ xmake b -vy crossdesk
 
 ### Connection issues at runtime
 
-A disconnected status can result from network, server configuration, or certificate trust problems. See the [FAQ](FAQ.md#english) and [self-hosted TLS guide](SELF_HOSTING_EN.md) before changing the installation.
+This branch supports direct IP only and contains no signaling server, TURN relay, or self-hosted configuration. See the [FAQ](FAQ.md#english) for direct-IP troubleshooting before changing the installation.
 
 ## About Xmake
 

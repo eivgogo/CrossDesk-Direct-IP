@@ -13,7 +13,9 @@
 
 namespace crossdesk {
 
-inline constexpr char kUpdateServerHost[] = "version.crossdesk.cn";
+// No built-in official release service. An empty host disables version checks
+// and the updater; releases are downloaded manually from the project page.
+inline constexpr char kUpdateServerHost[] = "";
 enum class UpdateCheckError { Failed, CertificateVerification };
 using UpdateCheckResult = std::variant<UpdateCheckError, VersionInfo>;
 

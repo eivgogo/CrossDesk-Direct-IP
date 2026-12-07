@@ -1,5 +1,7 @@
 # CrossDesk Mobile (native iOS)
 
+> **本分支仅支持 IP 直连。** 设备 ID、自托管服务器、TURN 中继和官方自动更新均已移除；下文相关章节不再适用。
+
 [App Store](https://apps.apple.com/app/id6828859211) · [User guide](../../docs/USER_GUIDE_EN.md#ios) · [Build and signing](#build) · [Licenses](#third-party-licenses)
 
 The native iPhone and iPad app controls remote computers. Install from the App Store or build and sign a copy with the steps below.

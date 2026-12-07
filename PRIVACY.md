@@ -26,15 +26,15 @@ CrossDesk 重视您的个人信息与隐私保护。本政策说明我们在提�
 
 在桌面控制端，只有您主动为某个会话开启麦克风透传时，CrossDesk 才会采集本机麦克风并向该远端设备发送声音，关闭透传或断开会话即停止采集。
 
-**版本检查。** 桌面客户端启动后会获取版本信息；iOS 与 Android 客户端在连接成功并收到远端版本信息后，会获取最新桌面版本信息，用于提示升级。该请求不携带设备 ID 或远端版本号，但网络服务会处理完成请求所必需的网络信息。
+**版本检查。** 本客户端不自动连接官方版本服务，也不会为检查更新上传设备 ID、版本号或连接信息。需要更新时，请从项目发布页手动下载安装包。
 
 CrossDesk 未集成广告投放、广告追踪或用户行为分析功能。客户端不会主动上传诊断日志、崩溃报告或用户行为分析数据。您主动向我们提交问题或日志时，请先移除与问题无关的个人信息及连接凭据。
 
 ### 三、数据传输与相关服务
 
-我们提供设备登记、连接协商、中继转发及版本检查服务。即使您使用自托管连接服务，客户端仍会按前述条件访问我们提供的版本服务。
+本客户端不内置官方设备登记、连接协商、中继或版本检查服务。使用 ID 连接时，设备登记、连接协商及可选的中继数据由您选择并配置的自托管服务器处理；不配置服务器时，默认仅使用 IP 直连。
 
-远程会话内容优先在参与会话的设备间直接传输，必要时通过配置的中继服务器转发。中继服务用于实时转发，不提供会话录像或文件归档。客户端本地保存的画面预览和接收文件，按本政策相关说明处理。
+远程会话内容优先在参与会话的设备间直接传输；只有您配置的自托管服务器提供 TURN 且客户端启用中继时，才通过该中继转发。中继服务用于实时转发，不提供会话录像或文件归档。客户端本地保存的画面预览和接收文件，按本政策相关说明处理。
 
 自托管服务器由您选择的运营者管理。更换连接服务器后，设备登记、连接协商及中继数据将由相应运营者处理。
 
@@ -112,15 +112,15 @@ If you deploy your own server or choose a server provided by another operator, t
 
 The desktop controller captures your local microphone and sends audio to the selected remote device only when you turn on microphone forwarding for that session. Capture stops when you turn forwarding off or disconnect.
 
-**Version checks.** The desktop client retrieves release information after startup. After connecting and receiving the remote host's version, the iOS and Android clients retrieve the latest desktop release information to suggest updates. These requests do not contain device IDs or the remote host's version, but the service processes network information necessary to complete the request.
+**Version checks.** This client does not automatically contact an official release service, and it does not upload device IDs, version numbers or connection information for update checks. To update, download the installer manually from the project release page.
 
 CrossDesk does not integrate advertising, advertising tracking or behavioral analytics. The clients do not proactively upload diagnostic logs, crash reports or behavioral analytics data. If you choose to submit an issue or logs, remove unrelated personal information and connection credentials first.
 
 ### 3. Data transmission and related services
 
-We provide device registration, connection negotiation, relay forwarding and version checks. Even when you use a self-hosted connection service, the client still accesses our version service under the conditions described above.
+The client does not include an official device-registration, connection-negotiation, relay or version-check service. For ID connections, device registration, connection negotiation and optional relay data are handled by the self-hosted server you configure; without one, the client uses direct IP only.
 
-Remote-session content is transmitted directly between participating devices where possible, or through the configured relay server when needed. The relay service forwards content in real time and does not provide session recording or file archiving. Locally saved previews and received files are handled as described in this policy.
+Remote-session content is transmitted directly between participating devices where possible. It is forwarded through a relay only when your self-hosted server provides TURN and the client enables relay. The relay service forwards content in real time and does not provide session recording or file archiving. Locally saved previews and received files are handled as described in this policy.
 
 Self-hosted servers are managed by the operator you choose. If you change the connection server, the corresponding operator will process device registration, connection negotiation and relay data.
 

@@ -63,6 +63,7 @@ async function setup(store: DeviceStore, view?: string) {
     const server =
       previous?.server ??
       ((await question(`服务器 [${config.server}]：`)) || config.server);
+    if (!server) throw new Failure("SERVER_REQUIRED");
     const port =
       previous?.port ??
       Number((await question(`端口 [${config.port}]：`)) || config.port);

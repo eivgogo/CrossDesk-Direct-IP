@@ -1,20 +1,18 @@
-# 常见问题 / FAQ
+# 常见问题
+
+> **本分支仅支持 IP 直连。** 设备 ID、自托管服务器、TURN 中继、HTTP 代理和官方自动更新均已移除；相关问题请按 IP 直连排查。
 
 [返回 README](../README_ZH.md) · [English](#english)
 
-## 未连接服务器，或提示 TLS 证书错误
+## 无法建立 IP 直连
 
-先确认网络可用、两端使用预期的服务器配置。自托管环境检查信令端口、证书有效期、主机名匹配和系统信任；详见 [自托管指南](SELF_HOSTING.md)。这一步解决后，再排查远程设备和 P2P 连接。
-
-## 已连接服务器，但远程设备离线
-
-确认被控端 CrossDesk 仍在运行，双方连接同一个信令服务，并重新复制被控端当前的本机 ID。切换服务器后，原来的 ID 和连接记录可能不再适用。
+确认被控端 CrossDesk 正在运行、IP 直连已启用，控制端填写的 IP/端口与被控端显示一致，并检查两端防火墙是否放行 TCP 协商端口和 UDP 远控流量。跨网段时确认局域网或 VPN 路由可达。
 
 ## 对等连接失败
 
-默认连接策略已允许 TURN 中继回退。可在 **☰ → 设置** 中开启 **强制中继连接**，保存后重新连接以排查直连问题。自托管用户还需检查 Coturn 是否正常运行，以及中继端口 TCP/UDP、媒体端口范围 UDP 是否放通。
+本分支不使用中继。请检查双方 UDP 路径、被控端 UDP 端口范围、VPN/防火墙策略，以及两端 CrossDesk 版本是否兼容。
 
-公共服务的兼容性变更也会影响旧客户端；请核对 [Release 说明](https://github.com/kunkundi/crossdesk/releases)，尽量让两端使用兼容的近期版本。
+请核对 [Release 说明](https://github.com/kunkundi/crossdesk/releases)，尽量让两端使用兼容的近期版本。
 
 ## Mac mini 没有接显示器，如何远程连接？
 
@@ -117,9 +115,8 @@ CrossDesk 会自动选择可用的采集方式，并尝试使用随 Windows 安�
 
 | Symptom | What to check |
 | --- | --- |
-| Server disconnected / TLS error | Network access, signaling endpoint, certificate dates, hostname, and system trust. See [self-hosting](SELF_HOSTING_EN.md). |
-| Remote device offline | Keep the host running, connect both sides to the same signaling server, and copy its current ID again. |
-| P2P connection failed | The default connection policy already allows TURN relay fallback. Enable Force Relay in Settings, save, and reconnect to troubleshoot direct connections. For self-hosting, check Coturn and relay/media firewall ports. Review [release compatibility notes](https://github.com/kunkundi/crossdesk/releases). |
+| Cannot establish direct IP | Confirm the host is running, direct IP is enabled, the controller uses the displayed IP/port, and both firewalls allow the TCP negotiation port and UDP media traffic. Check LAN/VPN routing across subnets. |
+| P2P connection failed | This branch does not use relay. Check both UDP paths, the host's UDP port range, VPN/firewall policy, and CrossDesk version compatibility. |
 | Black screen / no input on macOS | Grant Screen Recording and Accessibility, then reopen the app. Release updates with compatible signing identities normally retain permissions. For migration or stale grants, see [macOS permission repair](#repair-macos-permissions). |
 | Microphone icon missing | Open a connected session window on the controller. Both computers need a desktop version that supports microphone forwarding. |
 | Host app receives no microphone audio | Enable microphone sharing on the controller and check its default input and microphone permission. Select the virtual microphone in the host app. [Device names by platform](USER_GUIDE_EN.md#microphone-forwarding) |

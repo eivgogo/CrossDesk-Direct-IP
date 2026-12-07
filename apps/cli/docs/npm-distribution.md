@@ -9,10 +9,10 @@
 ```sh
 npm install -g @chunkdash/crossdesk-cli@latest
 crossdesk-cli doctor --json
-crossdesk-cli 123456789
+crossdesk-cli 123456789 --server signal.example.com
 ```
 
-将 `123456789` 换成电脑的 9 位设备 ID，按终端提示隐藏输入密码。`doctor` 仅检查本机环境，不会发起远程连接。
+将 `123456789` 换成电脑的 9 位设备 ID，将 `signal.example.com` 换成自托管服务器地址；`--server` 为必填项，CLI 没有内置官方服务器。按终端提示隐藏输入密码。`doctor` 仅检查本机环境，不会发起远程连接。
 
 npm 会下载匹配的原生程序，无需安装编译工具。请安装统一入口 `@chunkdash/crossdesk-cli`，并保留可选依赖，不要使用 `--omit=optional`。仅安装平台包不会注册 `crossdesk-cli` 命令。
 

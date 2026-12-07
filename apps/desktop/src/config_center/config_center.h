@@ -147,9 +147,10 @@ class ConfigCenter {
   bool HasValidSignalingProxy() const { return signaling_proxy_valid_; }
   std::string GetSignalServerHost() const;
   int GetSignalServerPort() const;
-  std::string GetDefaultServerHost() const;
-  int GetDefaultSignalServerPort() const;
   bool IsSelfHosted() const;
+  // ID connections are only available through a configured server. There is
+  // no built-in public server or relay fallback.
+  bool HasIdServer() const;
   bool IsEnableAutostart() const;
   bool IsEnableDaemon() const;
   bool IsEnablePrivacyScreen() const;
@@ -177,9 +178,11 @@ class ConfigCenter {
                                      std::optional<bool> enable_ip = {}) const;
   // The protected machine snapshot is authoritative for the SYSTEM host.
   // The caller must successfully publish it before changing live policy.
-  void UsePersistedHostIpPolicy(bool only, std::optional<bool> enable_ip = {}) {
-    if (enable_ip) enable_ip_direct_ = *enable_ip;
-    ip_direct_only_ = only;
+  void UsePersistedHostIpPolicy(bool, std::optional<bool> = {}) {
+    // LAN-only build: host policy snapshots cannot re-enable ID.
+    enable_ip_direct_ = true;
+    ip_direct_only_ = true;
+    connection_mode_ = CONNECTION_MODE::DIRECT_IP;
   }
   int MirrorHostIpPolicy(bool only, std::optional<bool> enable_ip = {});
   int ApplySharedHostConfig(const std::string& contents, bool* save_failed = nullptr,
@@ -195,12 +198,12 @@ class ConfigCenter {
   const char* section_ = "Settings";
 
   LANGUAGE language_ = LANGUAGE::SYSTEM;
-  CONNECTION_MODE connection_mode_ = CONNECTION_MODE::DEVICE_ID;
+  CONNECTION_MODE connection_mode_ = CONNECTION_MODE::DIRECT_IP;
   bool enable_ip_direct_ = true;
-  std::atomic<bool> ip_direct_only_{false};
+  std::atomic<bool> ip_direct_only_{true};
   std::atomic<bool> desktop_realtime_rate_control_{true};
   VIDEO_ENCODE_FORMAT video_encode_format_ = VIDEO_ENCODE_FORMAT::H265;
-  TURN_MODE turn_mode_ = TURN_MODE::AUTO_UDP_TCP;
+  TURN_MODE turn_mode_ = TURN_MODE::DISABLED;
   static constexpr int kDefaultDirectStartBitrateBps = 2'500'000;
   static constexpr int kDefaultRelayStartBitrateBps = 1'500'000;
   int direct_start_bitrate_bps_ = kDefaultDirectStartBitrateBps;
@@ -210,9 +213,7 @@ class ConfigCenter {
   std::string signaling_proxy_;
   bool signaling_proxy_valid_ = true;
   std::string signal_server_host_ = "";
-  std::string signal_server_host_default_ = "api.crossdesk.cn";
   int signal_server_port_ = 0;
-  int server_port_default_ = 9099;
   bool enable_self_hosted_ = false;
   bool enable_autostart_ = false;
   bool enable_daemon_ = false;

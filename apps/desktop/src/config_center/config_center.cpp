@@ -165,13 +165,10 @@ int ConfigCenter::Load(LoadMode mode) {
   language_ = LanguageFromSetting(
       ini_->GetLongValue(section_, "language", LanguageSettingValue(language_)));
 
-  enable_ip_direct_ = ini_->GetBoolValue(section_, "enable_ip_direct", true);
-  ip_direct_only_ = ini_->GetBoolValue(section_, "ip_direct_only", false);
-  connection_mode_ =
-      enable_ip_direct_ &&
-              std::strcmp(ini_->GetValue(section_, "connection_mode", "id"), "ip") == 0
-          ? CONNECTION_MODE::DIRECT_IP
-          : CONNECTION_MODE::DEVICE_ID;
+  // LAN-only build: direct IP is the only connection mode.
+  enable_ip_direct_ = true;
+  ip_direct_only_ = true;
+  connection_mode_ = CONNECTION_MODE::DIRECT_IP;
 
   // Windows selects the capture backend automatically; discard old forced choices.
   persist_config_migration |= ini_->Delete(section_, "screen_capture_method");
@@ -189,23 +186,12 @@ int ConfigCenter::Load(LoadMode mode) {
     persist_config_migration = true;
   }
 
-  const char* turn_mode_value = ini_->GetValue(section_, "turn_mode", nullptr);
-  if (turn_mode_value != nullptr && strlen(turn_mode_value) > 0) {
-    const long parsed_turn_mode = ini_->GetLongValue(
-        section_, "turn_mode", static_cast<long>(turn_mode_));
-    if (IsValidTurnModeValue(parsed_turn_mode)) {
-      turn_mode_ = static_cast<TURN_MODE>(parsed_turn_mode);
-    } else {
-      LOG_WARN("Invalid TURN mode [{}], using auto UDP/TCP",
-               parsed_turn_mode);
-      turn_mode_ = TURN_MODE::AUTO_UDP_TCP;
-    }
-  } else {
-    const bool legacy_enable_turn = ini_->GetBoolValue(
-        section_, "enable_turn", turn_mode_ != TURN_MODE::DISABLED);
-    turn_mode_ = legacy_enable_turn ? TURN_MODE::AUTO_UDP_TCP
-                                    : TURN_MODE::DISABLED;
-    ini_->SetLongValue(section_, "turn_mode", static_cast<long>(turn_mode_));
+  // Relay is not supported. Discard any saved TURN mode.
+  turn_mode_ = TURN_MODE::DISABLED;
+  if (ini_->GetLongValue(section_, "turn_mode", 0) != 0 ||
+      ini_->GetBoolValue(section_, "enable_turn", false)) {
+    ini_->SetLongValue(section_, "turn_mode", 0);
+    ini_->SetBoolValue(section_, "enable_turn", false);
     persist_config_migration = true;
   }
   // Migrate the former user switch. Keep true in the file for older builds,
@@ -238,33 +224,16 @@ int ConfigCenter::Load(LoadMode mode) {
       persist_config_migration = true;
     }
   }
-  enable_self_hosted_ =
-      ini_->GetBoolValue(section_, "enable_self_hosted", enable_self_hosted_);
-
-  const std::string proxy = ini_->GetValue(section_, "signaling_proxy", "");
-  // Preserve an invalid manual setting for correction. Peer creation rejects it
-  // rather than silently making a direct connection.
-  const auto normalized_proxy = NormalizeSignalingProxy(proxy);
-  signaling_proxy_valid_ = normalized_proxy.has_value();
-  if (!signaling_proxy_valid_) LOG_WARN("Invalid signaling_proxy setting; ID login requires a valid proxy or an empty setting");
-  signaling_proxy_ = normalized_proxy.value_or(proxy);
-  const char* signal_server_host_value =
-      ini_->GetValue(section_, "signal_server_host", nullptr);
-  if (signal_server_host_value != nullptr &&
-      strlen(signal_server_host_value) > 0) {
-    signal_server_host_ = signal_server_host_value;
-  } else {
-    signal_server_host_ = "";
-  }
-  const char* signal_server_port_value =
-      ini_->GetValue(section_, "signal_server_port", nullptr);
-  if (signal_server_port_value != nullptr &&
-      strlen(signal_server_port_value) > 0) {
-    signal_server_port_ =
-        static_cast<int>(ini_->GetLongValue(section_, "signal_server_port", 0));
-  } else {
-    signal_server_port_ = 0;
-  }
+  // Self-hosted signaling, HTTP proxy and server endpoints are not supported.
+  enable_self_hosted_ = false;
+  signaling_proxy_.clear();
+  signaling_proxy_valid_ = true;
+  signal_server_host_.clear();
+  signal_server_port_ = 0;
+  persist_config_migration |= ini_->Delete(section_, "enable_self_hosted");
+  persist_config_migration |= ini_->Delete(section_, "signaling_proxy");
+  persist_config_migration |= ini_->Delete(section_, "signal_server_host");
+  persist_config_migration |= ini_->Delete(section_, "signal_server_port");
   enable_autostart_ =
       ini_->GetBoolValue(section_, "enable_autostart", enable_autostart_);
   enable_daemon_ = ini_->GetBoolValue(section_, "enable_daemon", enable_daemon_);
@@ -406,31 +375,23 @@ int ConfigCenter::StoreValues(
 int ConfigCenter::Save() {
   ini_->SetValue(section_, "slint_backend", SlintBackendName(GetSlintBackend()));
   ini_->SetLongValue(section_, "language", LanguageSettingValue(language_));
-  ini_->SetValue(section_, "connection_mode",
-                connection_mode_ == CONNECTION_MODE::DIRECT_IP ? "ip" : "id");
-  ini_->SetBoolValue(section_, "enable_ip_direct", enable_ip_direct_);
-  ini_->SetBoolValue(section_, "ip_direct_only", ip_direct_only_);
+  ini_->SetValue(section_, "connection_mode", "ip");
+  ini_->SetBoolValue(section_, "enable_ip_direct", true);
+  ini_->SetBoolValue(section_, "ip_direct_only", true);
   ini_->SetBoolValue(section_, "desktop_realtime_rate_control", desktop_realtime_rate_control_.load());
   ini_->SetLongValue(section_, "video_encode_format",
                     static_cast<long>(video_encode_format_));
-  ini_->SetLongValue(section_, "turn_mode", static_cast<long>(turn_mode_));
+  ini_->SetLongValue(section_, "turn_mode", 0);
   ini_->SetLongValue(section_, "direct_start_bitrate_bps", direct_start_bitrate_bps_);
   ini_->SetLongValue(section_, "relay_start_bitrate_bps", relay_start_bitrate_bps_);
   ini_->SetBoolValue(section_, "disable_receiver_padding_probing",
                     disable_receiver_padding_probing_);
-  ini_->SetBoolValue(section_, "enable_turn",
-                    turn_mode_ != TURN_MODE::DISABLED);
+  ini_->SetBoolValue(section_, "enable_turn", false);
   ini_->SetBoolValue(section_, "enable_srtp", true);
-  ini_->SetBoolValue(section_, "enable_self_hosted", enable_self_hosted_);
-
-  ini_->SetValue(section_, "signaling_proxy", signaling_proxy_.c_str());
-
-  // only save when self hosted
-  if (enable_self_hosted_) {
-    ini_->SetValue(section_, "signal_server_host", signal_server_host_.c_str());
-    ini_->SetLongValue(section_, "signal_server_port",
-                      static_cast<long>(signal_server_port_));
-  }
+  ini_->SetBoolValue(section_, "enable_self_hosted", false);
+  ini_->Delete(section_, "signaling_proxy");
+  ini_->Delete(section_, "signal_server_host");
+  ini_->Delete(section_, "signal_server_port");
 
   ini_->SetBoolValue(section_, "enable_autostart", enable_autostart_);
   ini_->SetBoolValue(section_, "enable_daemon", enable_daemon_);
@@ -473,16 +434,16 @@ int ConfigCenter::Save() {
   return 0;
 }
 
-std::string ConfigCenter::ExportSharedHostConfig(std::optional<bool> ip_only,
-                                                 std::optional<bool> enable_ip) const {
+std::string ConfigCenter::ExportSharedHostConfig(std::optional<bool>,
+                                                 std::optional<bool>) const {
   CSimpleIniA host;
   host.SetUnicode(true);
   host.SetLongValue(section_, "shared_identity_config_version", 1);
-  host.SetBoolValue(section_, "enable_self_hosted", enable_self_hosted_);
-  host.SetValue(section_, "signaling_proxy", signaling_proxy_.c_str());
-  host.SetValue(section_, "signal_server_host", signal_server_host_.c_str());
-  host.SetLongValue(section_, "signal_server_port", signal_server_port_);
-  host.SetLongValue(section_, "turn_mode", static_cast<long>(turn_mode_));
+  host.SetBoolValue(section_, "enable_self_hosted", false);
+  host.SetValue(section_, "signaling_proxy", "");
+  host.SetValue(section_, "signal_server_host", "");
+  host.SetLongValue(section_, "signal_server_port", 0);
+  host.SetLongValue(section_, "turn_mode", 0);
   host.SetLongValue(section_, "direct_start_bitrate_bps", direct_start_bitrate_bps_);
   host.SetLongValue(section_, "relay_start_bitrate_bps", relay_start_bitrate_bps_);
   host.SetBoolValue(section_, "disable_receiver_padding_probing",
@@ -496,35 +457,23 @@ std::string ConfigCenter::ExportSharedHostConfig(std::optional<bool> ip_only,
   host.SetBoolValue(section_, "lock_on_disconnect", lock_on_disconnect_.load());
   host.SetBoolValue(section_, "enable_privacy_screen", false);
   host.SetBoolValue(section_, "save_remote_previews", false);
-  host.SetBoolValue(section_, "enable_ip_direct", enable_ip.value_or(enable_ip_direct_));
+  host.SetBoolValue(section_, "enable_ip_direct", true);
   host.SetBoolValue(section_, "shared_lan_policy", true);
-  host.SetBoolValue(section_, "ip_direct_only", ip_only.value_or(IsIpDirectOnly()));
+  host.SetBoolValue(section_, "ip_direct_only", true);
   std::string contents;
   host.Save(contents);
   return contents;
 }
 
 int ConfigCenter::ApplySharedHostConfig(const std::string& contents, bool* save_failed,
-                                        bool import_ip_policy, bool apply_lan_availability) {
+                                        bool, bool) {
   if (save_failed) *save_failed = false;
   CSimpleIniA host;
   host.SetUnicode(true);
   if (host.LoadData(contents.c_str(), contents.size()) < 0 ||
       host.GetLongValue(section_, "shared_identity_config_version", 0) != 1) return -1;
-  // Only bootstrap may import the policy. Ordinary asynchronous config
-  // snapshots cannot re-enable ID behind the separate policy handshake.
-  const bool ip_only = import_ip_policy
-      ? host.GetBoolValue(section_, "ip_direct_only", false) : IsIpDirectOnly();
-  // Older hosts hardcoded enable_ip_direct=false for their headless copy.
-  const bool enable_ip = (import_ip_policy || apply_lan_availability) &&
-      host.GetBoolValue(section_, "shared_lan_policy", false)
-      ? host.GetBoolValue(section_, "enable_ip_direct", false) : enable_ip_direct_;
-  const bool self_hosted = host.GetBoolValue(section_, "enable_self_hosted", false);
-  const auto proxy = NormalizeSignalingProxy(host.GetValue(section_, "signaling_proxy", ""));
-  if (!proxy) return -1;
-  const std::string server = host.GetValue(section_, "signal_server_host", "");
-  const long port = host.GetLongValue(section_, "signal_server_port", 0);
-  const long turn = host.GetLongValue(section_, "turn_mode", static_cast<long>(turn_mode_));
+  // LAN-only build: ignore connection fields from older host snapshots.
+  const long turn = 0;
   const bool realtime_rc = host.GetBoolValue(section_, "desktop_realtime_rate_control",
       host.GetBoolValue(section_, "nvenc_single_pass", desktop_realtime_rate_control_.load()));
   const auto format = VideoFormatFromSetting(host.GetLongValue(
@@ -538,16 +487,13 @@ int ConfigCenter::ApplySharedHostConfig(const std::string& contents, bool* save_
       kDefaultDisableReceiverPaddingProbing);
   const bool trusted = host.GetBoolValue(section_, "trusted_devices_only", false);
   const bool lock = host.GetBoolValue(section_, "lock_on_disconnect", lock_on_disconnect_.load());
-  MiniRtcSignalServerAddress address{};
-  if (!IsValidTurnModeValue(turn) || !format ||
-      (self_hosted && (port < 1 || port > 65535 ||
-       MiniRtcParseSignalServerAddress(server.data(), server.size(), &address) != 0))) return -1;
-  if (StoreValues({{"enable_ip_direct", enable_ip ? "true" : "false"},
-                   {"ip_direct_only", ip_only ? "true" : "false"},
-                   {"enable_self_hosted", self_hosted ? "true" : "false"},
-                   {"signaling_proxy", *proxy},
-                   {"signal_server_host", server}, {"signal_server_port", std::to_string(port)},
-                   {"turn_mode", std::to_string(turn)}, {"video_encode_format", std::to_string(static_cast<int>(*format))},
+  if (!IsValidTurnModeValue(turn) || !format) return -1;
+  if (StoreValues({{"enable_ip_direct", "true"},
+                   {"ip_direct_only", "true"},
+                   {"enable_self_hosted", "false"},
+                   {"signaling_proxy", ""},
+                   {"signal_server_host", ""}, {"signal_server_port", "0"},
+                   {"turn_mode", "0"}, {"video_encode_format", std::to_string(static_cast<int>(*format))},
                    {"desktop_realtime_rate_control", realtime_rc ? "true" : "false"},
                    {"direct_start_bitrate_bps", std::to_string(direct_bps)},
                    {"relay_start_bitrate_bps", std::to_string(relay_bps)},
@@ -558,14 +504,15 @@ int ConfigCenter::ApplySharedHostConfig(const std::string& contents, bool* save_
     if (save_failed) *save_failed = true;
     return -1;
   }
-  ip_direct_only_ = ip_only;
-  enable_ip_direct_ = enable_ip;
-  enable_self_hosted_ = self_hosted;
-  signaling_proxy_ = *proxy;
+  ip_direct_only_ = true;
+  enable_ip_direct_ = true;
+  connection_mode_ = CONNECTION_MODE::DIRECT_IP;
+  enable_self_hosted_ = false;
+  signaling_proxy_.clear();
   signaling_proxy_valid_ = true;
-  signal_server_host_ = server;
-  signal_server_port_ = static_cast<int>(port);
-  turn_mode_ = static_cast<TURN_MODE>(turn);
+  signal_server_host_.clear();
+  signal_server_port_ = 0;
+  turn_mode_ = TURN_MODE::DISABLED;
   direct_start_bitrate_bps_ = direct_bps;
   relay_start_bitrate_bps_ = relay_bps;
   disable_receiver_padding_probing_ = disable_receiver_padding_probing;
@@ -595,41 +542,39 @@ int ConfigCenter::SetLanguage(LANGUAGE language) {
 }
 
 int ConfigCenter::SetConnectionMode(CONNECTION_MODE mode) {
-  if (mode != CONNECTION_MODE::DEVICE_ID && mode != CONNECTION_MODE::DIRECT_IP) {
-    return -1;
-  }
-  if (mode == CONNECTION_MODE::DIRECT_IP && !IsIpDirectEnabled()) return -1;
-  if (mode == CONNECTION_MODE::DEVICE_ID && ip_direct_only_) return -1;
-  if (mode == connection_mode_) return 0;
-  if (StoreValues({{"connection_mode",
-                    mode == CONNECTION_MODE::DIRECT_IP ? "ip" : "id"}}) != 0) {
-    return -1;
-  }
-  connection_mode_ = mode;
+  // LAN-only build: ID mode is not available.
+  if (mode != CONNECTION_MODE::DIRECT_IP) return -1;
+  if (connection_mode_ == CONNECTION_MODE::DIRECT_IP && ip_direct_only_ &&
+      enable_ip_direct_) return 0;
+  if (StoreValues({{"connection_mode", "ip"},
+                   {"ip_direct_only", "true"},
+                   {"enable_ip_direct", "true"}}) != 0) return -1;
+  connection_mode_ = CONNECTION_MODE::DIRECT_IP;
+  ip_direct_only_ = true;
+  enable_ip_direct_ = true;
   return 0;
 }
 
-int ConfigCenter::SetNetworkAccess(bool enable_ip, bool ip_only) {
-  if (enable_ip == enable_ip_direct_ && ip_only == ip_direct_only_) return 0;
-  const auto mode = enable_ip ? connection_mode_ : CONNECTION_MODE::DEVICE_ID;
-  if (StoreValues({{"enable_ip_direct", enable_ip ? "true" : "false"},
-                   {"ip_direct_only", ip_only ? "true" : "false"},
-                   {"connection_mode", mode == CONNECTION_MODE::DIRECT_IP ? "ip" : "id"}}) != 0)
-    return -1;
-  enable_ip_direct_ = enable_ip;
-  ip_direct_only_ = ip_only;
-  connection_mode_ = mode;
+int ConfigCenter::SetNetworkAccess(bool, bool) {
+  // LAN-only build: keep direct IP available and forbid every other mode.
+  if (enable_ip_direct_ && ip_direct_only_ &&
+      connection_mode_ == CONNECTION_MODE::DIRECT_IP) return 0;
+  if (StoreValues({{"enable_ip_direct", "true"},
+                   {"ip_direct_only", "true"},
+                   {"connection_mode", "ip"}}) != 0) return -1;
+  enable_ip_direct_ = true;
+  ip_direct_only_ = true;
+  connection_mode_ = CONNECTION_MODE::DIRECT_IP;
   return 0;
 }
 
-int ConfigCenter::MirrorHostIpPolicy(bool only, std::optional<bool> enable_ip) {
-  // RTC callbacks immediately follow the protected machine snapshot. Retry a
-  // failed user-cache write on later heartbeats, even if live policy matches.
-  UsePersistedHostIpPolicy(only, enable_ip);
-  if (ini_->GetBoolValue(section_, "ip_direct_only", false) == only &&
-      ini_->GetBoolValue(section_, "enable_ip_direct", true) == enable_ip_direct_) return 0;
-  return StoreValues({{"ip_direct_only", only ? "true" : "false"},
-                      {"enable_ip_direct", enable_ip_direct_ ? "true" : "false"}});
+int ConfigCenter::MirrorHostIpPolicy(bool, std::optional<bool>) {
+  // LAN-only build: ignore host policy snapshots that try to re-enable ID.
+  UsePersistedHostIpPolicy(true);
+  if (ini_->GetBoolValue(section_, "ip_direct_only", false) &&
+      ini_->GetBoolValue(section_, "enable_ip_direct", true)) return 0;
+  return StoreValues({{"ip_direct_only", "true"},
+                      {"enable_ip_direct", "true"}});
 }
 
 int ConfigCenter::SetDesktopRealtimeRateControl(bool enabled) {
@@ -648,20 +593,16 @@ int ConfigCenter::SetVideoEncodeFormat(VIDEO_ENCODE_FORMAT format) {
 }
 
 int ConfigCenter::SetTurnMode(TURN_MODE mode) {
-  if (!IsValidTurnModeValue(static_cast<long>(mode))) return -1;
-  if (StoreValues({{"turn_mode", std::to_string(static_cast<int>(mode))},
-                   {"enable_turn", mode == TURN_MODE::DISABLED ? "false" : "true"}}) != 0) return -1;
-  turn_mode_ = mode;
+  // Relay is not supported in this build.
+  if (mode != TURN_MODE::DISABLED) return -1;
+  turn_mode_ = TURN_MODE::DISABLED;
   return 0;
 }
 
 int ConfigCenter::SetForceRelay(bool force_relay) {
-  if (!force_relay) {
-    return SetTurnMode(TURN_MODE::AUTO_UDP_TCP);
-  }
-  // Use TURN/UDP by default, preserving an explicitly configured TCP relay.
-  return SetTurnMode(turn_mode_ == TURN_MODE::FORCE_TCP ? TURN_MODE::FORCE_TCP
-                                                     : TURN_MODE::FORCE_UDP);
+  if (force_relay) return -1;
+  turn_mode_ = TURN_MODE::DISABLED;
+  return 0;
 }
 
 std::optional<std::string> ConfigCenter::NormalizeSignalingProxy(const std::string& proxy) {
@@ -672,48 +613,27 @@ std::optional<std::string> ConfigCenter::NormalizeSignalingProxy(const std::stri
 }
 
 int ConfigCenter::SetSignalingProxy(const std::string& proxy) {
-  const auto url = NormalizeSignalingProxy(proxy);
-  if (!url) return -1;
-  if (*url == signaling_proxy_) return 0;
-  if (StoreValues({{"signaling_proxy", *url}}) != 0) return -1;
-  signaling_proxy_ = *url;
+  // HTTP signaling proxy is not supported in this build.
+  if (!proxy.empty()) return -1;
+  signaling_proxy_.clear();
   signaling_proxy_valid_ = true;
   return 0;
 }
 
-int ConfigCenter::SetServerHost(const std::string& host) {
-  MiniRtcSignalServerAddress address{};
-  if (MiniRtcParseSignalServerAddress(host.data(), host.size(), &address) != 0) return -1;
-  if (address.port) return SetServerEndpoint(host, address.port);
-  const auto normalized = std::string(address.host) + address.target;
-  if (StoreValues({{"signal_server_host", normalized}}) != 0) return -1;
-  signal_server_host_ = normalized;
-  return 0;
+int ConfigCenter::SetServerHost(const std::string&) {
+  // Self-hosted signaling is not supported in this build.
+  return -1;
 }
 
-int ConfigCenter::SetServerEndpoint(const std::string& host, int port) {
-  MiniRtcSignalServerAddress address{};
-  if (MiniRtcParseSignalServerAddress(host.data(), host.size(), &address) != 0) return -1;
-  if (address.port) port = address.port;
-  if (port < 1 || port > 65535) return -1;
-  const auto normalized = std::string(address.host) + address.target;
-  if (StoreValues({{"signal_server_host", normalized},
-                   {"signal_server_port", std::to_string(port)}}) != 0) return -1;
-  signal_server_host_ = normalized;
-  signal_server_port_ = port;
-  return 0;
+int ConfigCenter::SetServerEndpoint(const std::string&, int) {
+  return -1;
 }
 
-int ConfigCenter::SetServerPort(int port) {
-  if (port < 1 || port > 65535 || StoreValues({{"signal_server_port", std::to_string(port)}}) != 0) return -1;
-  signal_server_port_ = port;
-  return 0;
-}
+int ConfigCenter::SetServerPort(int) { return -1; }
 
 int ConfigCenter::SetSelfHosted(bool enabled) {
-  if (enabled && (signal_server_host_.empty() || signal_server_port_ < 1 || signal_server_port_ > 65535)) return -1;
-  if (StoreValues({{"enable_self_hosted", enabled ? "true" : "false"}}) != 0) return -1;
-  enable_self_hosted_ = enabled;
+  if (enabled) return -1;
+  enable_self_hosted_ = false;
   return 0;
 }
 
@@ -1055,14 +975,10 @@ SlintBackendPreference ConfigCenter::GetSlintBackend() const {
 ConfigCenter::LANGUAGE ConfigCenter::GetLanguage() const { return language_; }
 
 ConfigCenter::CONNECTION_MODE ConfigCenter::GetConnectionMode() const {
-  if (ip_direct_only_) return CONNECTION_MODE::DIRECT_IP;
-  return enable_ip_direct_ ? connection_mode_ : CONNECTION_MODE::DEVICE_ID;
+  return CONNECTION_MODE::DIRECT_IP;
 }
 
-bool ConfigCenter::IsIpDirectEnabled() const {
-  // Keep LAN available until the Windows host acknowledges leaving IP-only.
-  return ip_direct_only_ || enable_ip_direct_;
-}
+bool ConfigCenter::IsIpDirectEnabled() const { return true; }
 
 ConfigCenter::VIDEO_ENCODE_FORMAT ConfigCenter::GetVideoEncodeFormat() const {
   return video_encode_format_;
@@ -1083,7 +999,7 @@ MiniRtcVideoCodec ConfigCenter::GetPreferredVideoCodec() const {
 }
 
 ConfigCenter::TURN_MODE ConfigCenter::GetTurnMode() const {
-  return turn_mode_;
+  return TURN_MODE::DISABLED;
 }
 
 int ConfigCenter::GetDirectStartBitrateBps() const {
@@ -1098,27 +1014,17 @@ bool ConfigCenter::IsReceiverPaddingProbingDisabled() const {
   return disable_receiver_padding_probing_;
 }
 
-bool ConfigCenter::IsForceRelay() const {
-  return turn_mode_ == TURN_MODE::FORCE_UDP || turn_mode_ == TURN_MODE::FORCE_TCP;
-}
+bool ConfigCenter::IsForceRelay() const { return false; }
 
 bool ConfigCenter::IsEnableSrtp() const { return true; }
 
-std::string ConfigCenter::GetSignalServerHost() const {
-  return signal_server_host_;
-}
+std::string ConfigCenter::GetSignalServerHost() const { return {}; }
 
-int ConfigCenter::GetSignalServerPort() const { return signal_server_port_; }
+int ConfigCenter::GetSignalServerPort() const { return 0; }
 
-std::string ConfigCenter::GetDefaultServerHost() const {
-  return signal_server_host_default_;
-}
+bool ConfigCenter::IsSelfHosted() const { return false; }
 
-int ConfigCenter::GetDefaultSignalServerPort() const {
-  return server_port_default_;
-}
-
-bool ConfigCenter::IsSelfHosted() const { return enable_self_hosted_; }
+bool ConfigCenter::HasIdServer() const { return false; }
 
 bool ConfigCenter::IsEnableAutostart() const {
 #ifdef _WIN32

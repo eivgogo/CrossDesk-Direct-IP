@@ -43,7 +43,9 @@ const configSchema = z.strictObject({
   version: z.literal(1),
   panel: panel.default("auto"),
   video: videoOptions.prefault({}),
-  server: host.default("api.crossdesk.cn"),
+  // No built-in public server. Leave empty until the user configures a
+  // self-hosted endpoint.
+  server: z.union([host, z.literal("")]).default(""),
   port: z.int().min(1).max(65535).default(9099),
   devices: z.array(deviceSchema).max(256),
 });

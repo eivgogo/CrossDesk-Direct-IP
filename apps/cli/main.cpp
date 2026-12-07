@@ -1029,15 +1029,16 @@ int Bridge(int fd, SessionOptions options, int password_fd) {
   return interrupted ? 130 : 0;
 }
 const char *help = R"(crossdesk-cli <9-digit-device-id> [--renderer auto|ansi|kitty|sixel] [--fps 1..30]
-               [--display 0..63] [--control] [--server host] [--port 9099]
+               [--display 0..63] [--control] --server host [--port 9099]
                [--quality low|balanced|high|ultra] [--ansi-detail quadrant|half] [--zoom 1..32|native]
                [--cell-aspect auto|0.2..2]
 crossdesk-cli view <9-digit-device-id> [options] (compatibility alias)
 crossdesk-cli doctor [--json]
-crossdesk-cli bridge --stdio [--password-fd 3] [--server host] [--port 9099]
-crossdesk-cli agent --stdio [--password-fd 3] [--video-ws] [--server host] [--port 9099]
+crossdesk-cli bridge --stdio [--password-fd 3] --server host [--port 9099]
+crossdesk-cli agent --stdio [--password-fd 3] [--video-ws] --server host [--port 9099]
 
 Connect by device ID: read-only and silent by default; hidden password prompt on the local terminal.
+--server is required: CrossDesk has no built-in public signaling service.
 Read-only: c enables control; q or Ctrl+C quits; ? shows local commands.
 Ctrl+] enters persistent local mode: c selects control on return; q quits; Esc/Ctrl+C returns.
 View keys (read-only/local): +/- zoom at mouse (= also zooms in); f restores the full desktop and resets pan.
@@ -1185,6 +1186,8 @@ int main(int argc, char **argv) {
       throw std::invalid_argument("unknown renderer");
     if (command != "view" && !stdio)
       throw std::invalid_argument("automation and bridge require --stdio");
+    if (options.host.empty())
+      throw std::invalid_argument("--server is required; there is no built-in public server");
     Descriptor output(Duplicate(1));
     if (output.value < 0)
       throw std::runtime_error("cannot preserve output channel");

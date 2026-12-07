@@ -4,7 +4,7 @@
 
 Start with [download and installation](../README.md#download). This guide covers connections and everyday controls. Some new features may not be included in released packages; check the notes for your version.
 
-[Installation and permissions](#installation) · [Quick start](#quick-start) · [Direct IP](#lan-direct) · [Trusted devices](#trusted-devices) · [DeskHub](#deskhub) · [Session controls](#session) · [Settings and updates](#settings) · [Mobile touch controls](#mobile-input) · [iOS](#ios) · [Android](#android) · [HarmonyOS](#harmonyos) · [Windows unattended access](#windows-service) · [Self-hosting](#self-hosting)
+[Installation and permissions](#installation) · [Quick start](#quick-start) · [Direct IP](#lan-direct) · [Trusted devices](#trusted-devices) · [DeskHub](#deskhub) · [Session controls](#session) · [Settings and updates](#settings) · [Mobile touch controls](#mobile-input) · [iOS](#ios) · [Android](#android) · [HarmonyOS](#harmonyos) · [Windows unattended access](#windows-service)
 
 <a id="installation"></a>
 
@@ -64,7 +64,7 @@ To update a password remembered on the controller, open **…** on the device’
 
 ### Connect directly over LAN
 
-The regular Windows, macOS, and Linux desktop clients can initiate and accept direct IP sessions. Android, iOS, and HarmonyOS phones and tablets can initiate them. The controller and desktop host need mutually reachable IPv4 or IPv6 addresses. A signaling server connection is optional.
+New installations default to **IP direct only**, with no signaling server or relay. The regular Windows, macOS, and Linux desktop clients can initiate and accept direct IP sessions. Android, iOS, and HarmonyOS phones and tablets can initiate them. The controller and desktop host need mutually reachable IPv4 or IPv6 addresses. A signaling server connection is optional.
 
 **From a phone or tablet.** Enable direct IP on the computer and copy its displayed address. Paste it into **Device ID, IP or hostname** on the mobile home screen, tap **Connect**, and enter the computer’s **Direct IP password**. On iOS, allow Local Network access when prompted.
 
@@ -91,9 +91,9 @@ The UDP range includes both endpoints. Publish each UDP port under the same numb
 
 **Passwords:** direct IP has its own **six-character, case-sensitive ASCII letter/digit password**. A missing password is generated automatically. Use the eye, refresh, and pencil buttons to show/hide, randomly generate, or customize it. A successful change applies immediately without restarting or connecting to a server. Controllers that saved the old password must enter the new one.
 
-**ID connections only** closes IP sessions and releases their listening ports. Switching back to **ID and direct IP** restores the saved IP password and ports. In dual mode the top-left button selects the connection view.
+**ID connections only** closes IP sessions and releases their listening ports; ID mode requires a configured and enabled self-hosted server. Switching back to **ID and direct IP** restores the saved IP password and ports. In dual mode the top-left button selects the connection view.
 
-**IP direct only** closes active ID sessions and stops public and self-hosted ID signaling. IP sessions keep using the direct password and the configured trusted-device policy. Choose another mode to resume ID access.
+**IP direct only** closes active ID sessions and stops ID signaling. IP sessions keep using the direct password and the configured trusted-device policy. Choose another mode to resume ID access.
 
 - On **Windows**, to reach an offline PC before sign-in, select **IP direct only**, enable **Auto Start** in the installed Release client and save. Use the host’s LAN address, port and direct IP password. The persistent host accepts connections before the desktop client starts. Wait for the main window to confirm the mode when changing an existing host.
 - **Linux:** The graphical desktop watchdog restarts the same profile and preserves the setting. Linux headless mode exits with that profile rather than falling back to ID. A different user or separate XDG profile has its own settings.
@@ -273,21 +273,21 @@ Open **☰ → Settings** in the top-right corner, choose **General / DeskHub**,
 | Pause video when minimized | On by default. Minimizing a regular control window reduces local video decoding work. Remote audio stays on when the window loses focus or is minimized. Use the speaker button in the session toolbar to mute it. |
 | Swap Ctrl and Command on Windows and Linux | Available on macOS, off by default. When controlling Windows or Linux, `Command` sends `Ctrl` and `Control` sends `Win` or `Super`. You can also change this in the session toolbar’s Video settings menu. |
 | Swap Ctrl and Command on macOS | Available on Windows and Linux, off by default. When controlling macOS, `Ctrl` sends `Command` and `Win` or `Super` sends `Control`. You can also change this in the session toolbar’s Video settings menu. |
-| Connection mode | ID connections only, IP direct only, or ID and direct IP. New installations default to ID and direct IP. |
-| Force Relay | When off, automatically select a connection path with P2P and TURN relay fallback; when on, use relay connections only |
+| Connection mode | ID connections only, IP direct only, or ID and direct IP. New installations default to IP direct only; ID mode requires a configured and enabled self-hosted server. |
+| Force Relay | Applies only to self-hosted ID mode. When off, relay is not forced; it is used only when the self-hosted server provides TURN and the network requires it. New installations default to relay off. When on, use only the self-hosted TURN relay |
 | Save remote screen previews | On by default. When disabled, the thumbnail area shows the remote device’s platform and existing previews are cleared; connection records and passwords are preserved |
 | Sound on controller only | Off by default. Enable and save on the host. Muting starts with the first listener and ends when the last listener stops or disconnects. On Windows and Linux this covers the default output. Apps routed to other devices can still play locally. macOS requires version 14.2 or later and permission to record system audio. |
 | Privacy screen on connect | Off by default. Enable it to turn on the privacy screen when a controller connects. The controller can also toggle it from the session toolbar. |
 | Privacy screen mode | Windows x64 and macOS default to **Privacy notice** and also offer **Black screen**. On a Windows x86 host, only **Turn off physical displays** is selectable. The other two modes appear dimmed. Linux X11 defaults to **Black screen**. Select **Turn off physical displays** and save to use it the next time privacy starts. Windows uses the CrossDesk virtual display driver, macOS 14 or later uses a virtual display, and Linux X11 keeps the desktop while disabling physical outputs. Ending privacy or disconnecting restores the displays. Wayland sessions currently do not support privacy screens. |
 | Allow privacy screen unlock while controlled | Lets someone at the computer exit the privacy screen with the local keyboard shortcut. Applies to every privacy screen mode. |
 | Lock screen on disconnect | Off by default. When enabled, CrossDesk requests a desktop lock after the last controller disconnects, on desktops that support locking. |
-| HTTP proxy | Enter the HTTP proxy supplied by your network administrator, such as `proxy.example:8080`, and save to reconnect. Clear the field and save for direct access. The proxy must allow unauthenticated CONNECT to the signaling server port (TCP 9099 for the public service). Audio, video, and file transfer still require a working P2P or TURN path. |
-| Self-Hosted Config | Click Edit to set the server address and signaling port, then enable the switch on the right |
+| HTTP proxy | Enter the HTTP proxy supplied by your network administrator, such as `proxy.example:8080`, and save to reconnect to the self-hosted signaling server. Clear the field and save for direct access. The proxy must allow unauthenticated CONNECT to the signaling port (TCP 9099 by default for a self-hosted server). Audio, video, and file transfer still require a working P2P or TURN path. |
+| Self-Hosted Config | Removed. This branch contains no device ID, signaling server, TURN relay, or HTTP proxy. |
 | Auto Start | Installed Windows Release builds use the same ID and password before and after sign-in, with the GUI attaching to the background service after login. Unavailable in portable and Debug Windows builds. With Auto Start enabled, CrossDesk starts in the system tray at desktop login. Open the main window from the tray. |
 | Enable Daemon | On Windows / macOS / Linux desktops, saving immediately enables or disables restart after an abnormal exit. Normal exit or logoff does not relaunch the app; headless console mode does not use the built-in daemon |
 | File Save Path | Choose where received files are saved |
 
-On Android, iOS / iPadOS, and HarmonyOS phones and tablets, open **Settings → Server → HTTP proxy**, enter the proxy address, and tap **Done**. This setting applies to both the public and custom servers. Clear it to reconnect directly.
+On Android, iOS / iPadOS, and HarmonyOS phones and tablets, open **Settings → Server → HTTP proxy**, enter the proxy address, and tap **Done**. This setting applies to ID connections and custom servers. Clear it to reconnect directly.
 
 The connection mode in the Network group is independent of the relay settings used for ID connections:
 
@@ -335,9 +335,9 @@ Use **Settings → DeskHub** to configure wall sessions together. Saving applies
 
 Devices supporting preview subscriptions can pause video while their views are hidden and resume when visible. Older hosts fall back according to their capabilities, so not every resolution, frame-rate, or bandwidth setting will apply.
 
-### Check for updates
+### Update the client
 
-CrossDesk checks for new versions on startup. You can also open **Menu → About → Check for updates** and read the release notes. Follow the available install or download option. Save work and finish file transfers before installing; connections will be interrupted. See the [update guide](UPDATER.md) (Chinese) for recovery steps.
+This build does not contact an official release service, and the desktop client no longer shows a **Check for updates** button. To update, download the complete installer for your OS and architecture from [GitHub Releases](https://github.com/kunkundi/crossdesk/releases) and install it after quitting CrossDesk. Save work and finish file transfers before installing; connections will be interrupted. See the [update guide](UPDATER.md) (Chinese) for recovery steps.
 
 <a id="feedback"></a>
 
@@ -516,13 +516,9 @@ If **Remote Windows service unavailable** appears, check installation and servic
 
 <a id="self-hosting"></a>
 
-## Self-hosting
+## Self-hosting (removed)
 
-Host your own signaling and TURN services, then enter their connection details under **☰ → Settings → General → Self-Hosted Config**. Enable the same server configuration on both the controller and host.
-
-- [Self-hosting guide](SELF_HOSTING_EN.md): current Compose deployment, client settings, certificate trust, and troubleshooting.
-- [CrossDesk Server](https://github.com/kunkundi/crossdesk-server): server source and release configuration.
-- [CrossDesk Web Client](https://github.com/kunkundi/crossdesk-web-client): browser source and deployment instructions.
+This branch contains no signaling server, TURN relay, or self-hosted configuration. Direct IP is the only supported mode; the controller and host must be mutually reachable over a LAN or VPN.
 
 <p align="center">
   <img src="images/desktop-self-hosted-en.png" width="720" alt="Self-hosted server settings" />

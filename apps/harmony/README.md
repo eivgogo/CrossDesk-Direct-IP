@@ -1,5 +1,7 @@
 # CrossDesk HarmonyOS
 
+> **本分支仅支持 IP 直连。** 设备 ID、自托管服务器、TURN 中继和官方自动更新均已移除；下文相关章节不再适用。
+
 [使用指南](../../docs/USER_GUIDE.md#harmonyos) · [构建与安装](#构建) · [PC 平台适配](desktop-port/README.md) · [移动端功能](MOBILE_PARITY.md)
 
 鸿蒙 PC 只保留共享 Slint 桌面客户端；手机和平板使用独立 ArkUI 控制端。旧 ArkUI PC 界面、独立 PC 会话状态机和早期 Slint 验证程序已移除。

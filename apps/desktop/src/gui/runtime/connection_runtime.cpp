@@ -389,6 +389,7 @@ void GuiRuntime::TickSignalReconnect() {
   // MiniRTC owns transport backoff (including server retry_after and TLS
   // failures). A stalled setup or login can remain offline with no retry queued.
   if (managed_host_frontend_ || !peer_ || !IdConnectionsAllowed() ||
+      !config_center_->HasIdServer() ||
       status == MiniRtcSignalConnected || status == MiniRtcSignalReconnecting ||
       status == MiniRtcSignalTlsCertError || peer_events_->Login().IdentityRejected()) {
     signal_retry_at_ = {};
@@ -404,7 +405,7 @@ void GuiRuntime::TickSignalReconnect() {
 }
 
 int GuiRuntime::ForceSignalReconnect(bool register_device) {
-  if (!IdConnectionsAllowed()) return -1;
+  if (!IdConnectionsAllowed() || !config_center_->HasIdServer()) return -1;
   if (!peer_) {
     LOG_WARN("Signal reconnect requested with no connection peer");
     return -1;

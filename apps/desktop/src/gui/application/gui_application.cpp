@@ -1554,8 +1554,9 @@ int GuiApplication::Run(bool login_launch) {
   if (!config_center_)
     config_center_ = std::make_unique<ConfigCenter>(cache_path_ + "/config.ini");
 #if defined(__linux__) && !defined(__OHOS__)
-  if (config_center_->IsIpDirectOnly() &&
-      (HeadlessConsole::Instance().active() || std::getenv("CROSSDESK_HEADLESS_ACTIVE"))) {
+  const bool headless_console =
+      HeadlessConsole::Instance().active() || std::getenv("CROSSDESK_HEADLESS_ACTIVE");
+  if (config_center_->IsIpDirectOnly() && headless_console) {
     auto& console = HeadlessConsole::Instance();
     console.SetLanguage(static_cast<int>(config_center_->GetLanguage()));
     const auto message = console.Text("console_ip_only_unsupported");
@@ -2744,6 +2745,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     }
   });
   main->on_check_for_updates([this] {
+    if (kUpdateServerHost[0] == '\0') return;
     update_checker_->RequestCheck();
     SyncMainWindow();
   });
@@ -3557,7 +3559,8 @@ void GuiApplication::Tick() {
   HandleSessionCleanup();
   HandlePasswordChangeResult();
   HandleCredentialRecovery();
-  if (!peer_ && (managed_host_frontend_ || IdConnectionsAllowed())) {
+  if (!peer_ && (managed_host_frontend_ ||
+                 (IdConnectionsAllowed() && config_center_->HasIdServer()))) {
     signal_connection_indicator_.Reset();
     CreateConnectionPeer();
   }
@@ -3763,6 +3766,7 @@ void GuiApplication::Tick() {
 }
 
 void GuiApplication::PollUpdateCheck() {
+  if (kUpdateServerHost[0] == '\0') return;
 #if CROSSDESK_HAS_UPDATER
   if (updater_) {
     // The event loop is running and initialization has completed.
@@ -4092,12 +4096,8 @@ bool GuiApplication::RequestPasswordChange(const std::string &password) {
   }
 
   const bool self_hosted = config_center_->IsSelfHosted();
-  const std::string server_host =
-      self_hosted ? config_center_->GetSignalServerHost()
-                  : config_center_->GetDefaultServerHost();
-  const int server_port =
-      self_hosted ? config_center_->GetSignalServerPort()
-                  : config_center_->GetDefaultSignalServerPort();
+  const std::string server_host = config_center_->GetSignalServerHost();
+  const int server_port = config_center_->GetSignalServerPort();
   const std::string pending_identity = std::string(client_id_) + "@" + password;
   if (!settings_.StagePendingPasswordChange(
           pending_identity, self_hosted, server_host, server_port, request_id)) {
@@ -4227,8 +4227,7 @@ void GuiApplication::HandleCredentialRecovery() {
     const bool self_hosted = config_center_->IsSelfHosted();
     std::string request_id;
     const auto identity = settings_.PendingPasswordChangeIdentity(self_hosted,
-        self_hosted ? config_center_->GetSignalServerHost() : config_center_->GetDefaultServerHost(),
-        self_hosted ? config_center_->GetSignalServerPort() : config_center_->GetDefaultSignalServerPort(),
+        config_center_->GetSignalServerHost(), config_center_->GetSignalServerPort(),
         &request_id);
     const auto at = identity.find('@');
     if (!peer_ || !signal_connected_ || at == std::string::npos || request_id.empty() ||
@@ -4452,6 +4451,7 @@ void GuiApplication::SyncMainWindow() {
     main->set_signal_tls_error(signal_status_ ==
                                     MiniRtcSignalStatus::MiniRtcSignalTlsCertError);
     main->set_update_available(update_available_);
+    main->set_update_check_enabled(kUpdateServerHost[0] != '\0');
     switch (update_checker_->status()) {
       case UpdateChecker::Status::Idle:
         main->set_update_check_status(ui::UpdateCheckStatus::Idle);
@@ -6588,6 +6588,17 @@ bool GuiApplication::PersistSettingsFromUi(bool gallery_window) {
   auto& main = ui_->Window(gallery_window);
   main->set_settings_save_error("");
   const bool ip_only = main->get_ip_only_draft();
+  // ID modes are only available through a user-configured server. There is no
+  // built-in public signaling service to fall back to.
+  if (!ip_only &&
+      (!main->get_self_hosted_enabled() ||
+       std::string(main->get_server_host()).empty())) {
+    main->set_settings_tab(0);
+    main->set_settings_save_error(UiText(localization::Literal(
+        "请先设置有效的服务器地址和端口，再启用自托管。",
+        localization_language_index_)));
+    return false;
+  }
   const bool saved_ip_only = config_center_->IsIpDirectOnly();
   const bool change_ip_only = ip_only != saved_ip_only;
   if (change_ip_only && !CanChangeIpOnlyPolicy()) {
@@ -7003,6 +7014,11 @@ void GuiApplication::ConnectFromUi(const std::string& input) {
   }
   if (!IdConnectionsAllowed()) {
     ui_->main->set_connection_input_error(UiText(localization::ip_only_id_disabled[localization_language_index_]));
+    return;
+  }
+  if (!config_center_->HasIdServer()) {
+    ui_->main->set_connection_input_error(UiText(localization::Literal(
+        "请先设置有效的服务器地址和端口，再启用自托管。", localization_language_index_)));
     return;
   }
   const std::string remote_id = CompactPeerId(input);

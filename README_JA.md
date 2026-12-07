@@ -4,6 +4,8 @@
   <p><a href="https://www.crossdesk.cn/">Web サイト</a> · <a href="https://github.com/kunkundi/crossdesk/releases">ダウンロード</a> · <a href="#build">ビルドガイド</a> · <a href="https://web.crossdesk.cn/">Web クライアントを開く</a> · <a href="README.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a></p>
 </div>
 
+> **このブランチは IP 直接接続専用です。** デバイス ID、セルフホストサーバー、TURN リレー、HTTP プロキシ、CLI/MCP/Web の ID 接続、公式自動更新は削除されています。デスクトップとモバイルの IP 直接接続のみを提供します。
+
 <div align="center">
 
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20iOS%20%7C%20Android%20%7C%20HarmonyOS-blue?style=flat)](#download)
@@ -123,7 +125,9 @@ cd crossdesk
 
 ## クイックスタート
 
-### デバイス ID で接続する
+### デバイス ID で接続する（セルフホストサーバーが必要）
+
+公式パブリックサーバーは削除されました。ID 接続を使用する前に [CrossDesk Server](https://github.com/kunkundi/crossdesk-server) をセルフホストし、両端の **設定 → 一般 → セルフホスト設定** で同じサーバーを有効にしてください。新規インストールは IP 直接接続のみが既定です。
 
 1. **ホストを準備します。** 操作したいコンピューターに CrossDesk をインストールして起動し、ID モードを選択して、サーバーに接続済みの状態になるまで待ちます。その後、**ローカルデスクトップ** で ID とパスワードを確認します。
 2. **接続します。** 別のコンピューターでホストの 9 桁の ID を入力し、**接続** をクリックします。ネイティブのモバイルクライアントや [Web クライアント](https://web.crossdesk.cn/) からも接続できます。
@@ -215,7 +219,7 @@ Windows、macOS、Linux X11 のホストでは、**ビデオ設定 → 解像度
 </p>
 
 - [セッションの操作](docs/USER_GUIDE_EN.md#session): ツールバー、テキストのクリップボード、受信したファイル、プライバシー画面。
-- [クライアントの設定と更新](docs/USER_GUIDE_EN.md#settings): 一般オプション、DeskHub のビデオ設定、バージョンの確認。
+- [クライアントの設定と更新](docs/USER_GUIDE_EN.md#settings): 一般オプション、DeskHub のビデオ設定、手動更新。
 - [DeskHub ガイド](docs/deskhub.md)（中国語）: デバイスの整理、グループ操作、ファイルの配布、帯域使用量の削減。
 
 <a id="cli"></a>
@@ -357,7 +361,7 @@ PC 版クライアントは操作側とホストの両方として動作し、�
 - [ユーザーガイド](docs/USER_GUIDE_EN.md): インストール、接続、セッションの操作、設定、無人アクセス。
 - [FAQ](docs/FAQ.md#english): 接続の失敗、映像が表示されない問題、権限、受信したファイル。
 - [接続と信頼済みデバイス](docs/CONNECTIONS.md)（中国語）: 接続モード、ペアリング、ID の移行。
-- [クライアントの更新](docs/UPDATER.md)（中国語）: 更新の確認、インストール、更新の失敗からの復旧。
+- [クライアントの更新](docs/UPDATER.md)（中国語）: GitHub Releases からの手動更新、インストール、更新の失敗からの復旧。
 - [ソースからビルド](docs/BUILD_EN.md): 依存関係、コンパイル、パッケージング、署名。
 - [アーキテクチャと連携](docs/README.md#构建与集成)（中国語）: GUI と接続のアーキテクチャ、CLI / MCP のインターフェイス、対応プラットフォーム。
 - [バージョンとリリース](docs/VERSIONING.md)（中国語）: コンポーネントのバージョン同期、リリース番号、更新マニフェスト。
