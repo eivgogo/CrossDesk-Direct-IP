@@ -360,3 +360,20 @@ README 的桌面图片直接由当前 Slint UI 渲染，生成命令见 [更新�
 [Android CI](../.github/workflows/build-android.yml) 可手动运行，修改 Android 相关文件的 PR 和主构建工作流也会触发。它上传使用临时调试密钥签名的 Debug APK 和未签名的 Release APK，检查包名、版本、arm64 架构、16 KB 对齐、隐私政策、源码信息和 Debug 签名。Lint、单元测试及设备测试按需在本地运行。
 
 全平台和独立 Android 标签发布都会调用[签名工作流](../.github/workflows/sign-android.yml)，对外提供可直接安装的 Release APK。自行使用 CI 的未签名产物时，按 [Release 签名说明](../apps/android/README.md#release-签名) 签名后再安装。
+
+## GitHub Actions 手动构建
+
+[Build and Release 工作流](../.github/workflows/build.yml) 的 `targets` 输入用于选择平台，未选中的平台 job 直接跳过，不会消耗 runner 时间：
+
+| `targets` | 构建内容 |
+| --- | --- |
+| `all` | 全部平台（默认，与推送触发一致） |
+| `windows-macos` | 仅 Windows x64/x86 与 macOS Intel/Apple Silicon |
+| `windows`、`macos`、`linux` | 仅对应平台 |
+| `mobile` | 仅 Android 与 iOS |
+
+```bash
+gh workflow run build.yml --ref main -f targets=windows-macos
+```
+
+网页端在 Actions → Build and Release → Run workflow 中选择同名选项。只构建 Windows 与 macOS 时选 `windows-macos`；发布 job 仅在 `v*` 标签且 `targets=all` 时执行，其他情况只上传 Artifacts。

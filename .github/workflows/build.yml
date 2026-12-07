@@ -21,6 +21,18 @@ on:
         description: "Hotfix patch number, for example 1 or 2. Use 0 for a normal build."
         required: false
         default: "0"
+      targets:
+        description: "Platforms to build. 'all' builds everything; 'windows-macos' builds only Windows and macOS."
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - windows-macos
+          - windows
+          - macos
+          - linux
+          - mobile
       sign_windows_test:
         description: "Submit the x64 and x86 Windows installers to SignPath using test-signing."
         required: false
@@ -105,6 +117,7 @@ jobs:
   build-linux:
     name: Build Linux (${{ matrix.arch }})
     needs: prepare-version
+    if: github.event_name != 'workflow_dispatch' || inputs.targets == 'all' || contains(inputs.targets, 'linux')
     runs-on: ${{ matrix.runner }}
     env:
       LEGAL_VERSION: ${{ needs.prepare-version.outputs.version }}
@@ -229,6 +242,7 @@ jobs:
   build-macos:
     name: Build on macOS
     needs: prepare-version
+    if: github.event_name != 'workflow_dispatch' || inputs.targets == 'all' || contains(inputs.targets, 'macos')
     runs-on: ${{ matrix.runner }}
     env:
       VERSION_NUM: ${{ needs.prepare-version.outputs.version }}
@@ -400,6 +414,7 @@ jobs:
   # iOS (also available as a standalone workflow)
   build-ios:
     name: Build iOS
+    if: github.event_name != 'workflow_dispatch' || inputs.targets == 'all' || contains(inputs.targets, 'mobile')
     uses: ./.github/workflows/build-ios.yml
     with:
       patch: ${{ inputs.patch || '0' }}
@@ -409,6 +424,7 @@ jobs:
   # Android (also available as a standalone workflow)
   build-android:
     name: Build Android
+    if: github.event_name != 'workflow_dispatch' || inputs.targets == 'all' || contains(inputs.targets, 'mobile')
     uses: ./.github/workflows/build-android.yml
     with:
       patch: ${{ inputs.patch || '0' }}
@@ -419,6 +435,7 @@ jobs:
   build-windows:
     name: Build on Windows ${{ matrix.arch }}
     needs: prepare-version
+    if: github.event_name != 'workflow_dispatch' || inputs.targets == 'all' || contains(inputs.targets, 'windows')
     strategy:
       fail-fast: false
       matrix:
@@ -590,7 +607,7 @@ jobs:
 
   release:
     name: Publish Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name != 'workflow_dispatch' || inputs.targets == 'all')
     needs: [prepare-version, build-linux, build-macos, build-ios, build-android, sign-android, build-windows]
     runs-on: ubuntu-latest
     concurrency:
