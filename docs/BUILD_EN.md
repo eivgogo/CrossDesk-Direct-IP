@@ -137,7 +137,7 @@ base64 -i "$HOME/Downloads/crossdesk-installer.p12" | pbcopy
 
 Your local `crossdesk-notary` profile does not synchronize to GitHub runners. The workflow recreates it in a temporary keychain, selects valid identities matching the team ID, allows signing tools to access only those imported keys without interactive prompts, and deletes signing/notarization credentials at the end of the job. No extra keychain password secret or provisioning profile is required for the current Developer ID distribution setup.
 
-After committing and pushing the workflow and supporting scripts, first run it manually with `desktop_version` set and `sign_macos` enabled. Confirm that `Notarize and staple macOS installer` succeeds for both ARM64 and Intel before pushing a release tag.
+After committing and pushing the workflow and supporting scripts, first run it manually with `desktop_version` set and `sign_macos` enabled. Confirm that `Notarize and staple macOS installer` succeeds for both ARM64 and Intel before manually running a release build on the `v*` tag ref.
 
 CI waits up to 60 minutes for notarization. If Apple is still processing, the job fails and blocks publication, while preserving `macos-pending-notarization-*` installer artifacts and `macos-notarization-*` JSON diagnostics for 14 days. Download them and use the saved submission ID as described above to resume checking and staple the package without uploading it again. Pending artifacts are not completed notarized releases.
 
@@ -360,7 +360,7 @@ For more information, please refer to the [official Xmake documentation](https:/
 
 The native client has a separate Xcode project. Run it on an arm64 iPhone or iPad with iOS 16+ or in the iOS simulator on an Apple Silicon Mac. See the [iOS development guide](../apps/ios/README.md) for build and media/file-transfer checks.
 
-[iOS CI](../.github/workflows/build-ios.yml) runs on relevant pull requests, from the main workflow, or manually. It builds for physical devices, verifies the arm64 architecture, version, source metadata and privacy declarations, and packages the unsigned app and debug symbols in a ZIP. Sign this build before installing it on a device.
+[iOS CI](../.github/workflows/build-ios.yml) is manual-only; pushes and pull requests no longer start it. It builds for physical devices, verifies the arm64 architecture, version, source metadata and privacy declarations, and packages the unsigned app and debug symbols in a ZIP. Sign this build before installing it on a device.
 
 ## Refreshing screenshots
 
@@ -370,7 +370,7 @@ Desktop README images are rendered directly from the current Slint UI. See [Rege
 
 The native controller is a separate Gradle project in `apps/android`, targeting Android 8.0+ arm64 with SDK 36, NDK r28c, and Xmake 3.1.1 or newer. See the [Android development guide](../apps/android/README.md) for APK builds, installation, and emulator tests.
 
-[Android CI](../.github/workflows/build-android.yml) runs on relevant pull requests, from the main workflow, or manually. It uploads a Debug APK signed with a temporary debug key and an unsigned Release APK. It checks the package name, version, arm64 architecture, 16 KB alignment, privacy policy, source metadata and Debug signature. Run lint, unit tests and device tests locally as needed.
+[Android CI](../.github/workflows/build-android.yml) is manual-only; pushes and pull requests no longer start it. It uploads a Debug APK signed with a temporary debug key and an unsigned Release APK. It checks the package name, version, arm64 architecture, 16 KB alignment, privacy policy, source metadata and Debug signature. Run lint, unit tests and device tests locally as needed.
 
 Both combined and standalone Android tag releases use the [signing workflow](../.github/workflows/sign-android.yml) to publish an installable Release APK. To install the unsigned CI artifact yourself, follow the [Release signing instructions](../apps/android/README.md#release-签名) first.
 
@@ -390,3 +390,5 @@ gh workflow run build.yml --ref main -f targets=windows-macos
 ```
 
 In the web UI, pick the same value under Actions → Build and Release → Run workflow. Choose `windows-macos` to build only Windows and macOS. The publish job runs only for `v*` tags with `targets=all`; every other run only uploads artifacts.
+
+All `push` triggers are disabled (neither branches nor tags start a workflow), so every workflow has to be started manually with `workflow_dispatch`. Releases therefore also need a manual run on the tag ref, for example `gh workflow run build.yml --ref v1.7.2 -f targets=all`.

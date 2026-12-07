@@ -120,23 +120,23 @@ Pi 等宿主应直接启动原生程序以可靠控制进程和专用密码描�
 
 ## CI 与发布
 
-`.github/workflows/build-cli.yml` 配置五个平台的原生 release 构建、doctor 和打包，并上传 tarball。普通 push、PR 和手动构建只生成 artifact；`.github/workflows/release-cli.yml` 复用同一构建流程，再汇总并发布六个 npm 包。`cli-v*` 标签只进入 CLI 发布工作流，不重复触发独立 CLI 构建或桌面发布。更新 MiniRTC 引用时，必须先将对应提交推送到子模块远端，再推送 CrossDesk，否则全新检出和 CI 会在拉取子模块时失败。
+`.github/workflows/build-cli.yml` 配置五个平台的原生 release 构建、doctor 和打包，并上传 tarball。所有工作流都只能手动触发，push 和 PR 不再运行它们。`.github/workflows/release-cli.yml` 复用同一构建流程，再汇总并发布六个 npm 包；只有在 `cli-v*` 标签 ref 上手动运行它才会发布。更新 MiniRTC 引用时，必须先将对应提交推送到子模块远端，再推送 CrossDesk，否则全新检出和 CI 会在拉取子模块时失败。
 
 ### GitHub Actions 自动发布
 
 | 操作 | 结果 |
 | --- | --- |
-| 推送普通提交 / 提交 PR | 构建五个平台、上传 artifact，不发布 npm |
+| 手动运行 `CLI native builds and npm packages` | 构建五个平台、上传 artifact，不发布 npm |
 | Actions → Publish CLI to npm → Run workflow，保持 `dry_run` 勾选 | 完整构建并执行六个包的发布预演，不写入 npm |
-| 推送 `cli-v0.1.1` | 校验源码版本为 `0.1.1`，构建并发布到 `latest` |
-| 推送 `cli-v0.2.0-rc.1` | 校验源码版本为 `0.2.0-rc.1`，构建并发布到 `next` |
-| 在对应 `cli-v*` 标签上手动运行并取消 `dry_run` | 执行真实发布；分支上不允许关闭预演 |
+| 在 `cli-v0.1.1` 标签 ref 上手动运行并取消 `dry_run` | 校验源码版本为 `0.1.1`，构建并发布到 `latest` |
+| 在 `cli-v0.2.0-rc.1` 标签 ref 上手动运行并取消 `dry_run` | 校验源码版本为 `0.2.0-rc.1`，构建并发布到 `next` |
 
-准备下一版时，在仓库根目录运行 `python3 scripts/version.py set cli <版本>`，同步 CLI、MCP、DSH 插件及 MCP 的原生依赖版本，再执行 `python3 scripts/version.py check cli`。`set mcp <版本>` 的修改范围相同，详见[组件版本管理](../../../docs/VERSIONING.md)。先发布 CLI 的平台包和入口包，再发布同版本 MCP。提交并推送代码后创建同版本标签。例如源码已更新为 `0.2.1` 时：
+准备下一版时，在仓库根目录运行 `python3 scripts/version.py set cli <版本>`，同步 CLI、MCP、DSH 插件及 MCP 的原生依赖版本，再执行 `python3 scripts/version.py check cli`。`set mcp <版本>` 的修改范围相同，详见[组件版本管理](../../../docs/VERSIONING.md)。先发布 CLI 的平台包和入口包，再发布同版本 MCP。提交并推送代码后创建同版本标签，再对标签 ref 手动运行发布工作流（推送标签本身不会触发）。例如源码已更新为 `0.2.1` 时：
 
 ```sh
 git tag cli-v0.2.1
 git push origin cli-v0.2.1
+gh workflow run release-cli.yml --ref cli-v0.2.1 -f dry_run=false
 ```
 
 已经上传过 `0.1.0` 的包不能被新构建覆盖；下一次原生程序发布应使用新版本。手动预演使用 `npm pack --dry-run` 加上内容校验，不调用 `npm publish` 或交换 OIDC 凭据；可对分支运行，也允许检查已发布的版本，但不验证 npm 发布权限。标签运行始终校验版本一致性。GitHub 的手动运行入口需要该工作流先进入默认分支。

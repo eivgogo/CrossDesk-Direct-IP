@@ -514,13 +514,12 @@ rm -rf "$native_package_dir"
 
 | 操作 | 结果 |
 | --- | --- |
-| 普通提交或 PR | `MCP package` 编译并上传 `mcp-package`，不发布 npm |
+| 手动运行 `MCP package` | 编译并上传 `mcp-package`，不发布 npm |
 | Actions → Publish MCP to npm → Run workflow，保持 `dry_run` 勾选 | 构建并检查发布包，不使用 npm 发布凭据，不要求 GitHub `npm` environment 审批 |
-| 推送 `mcp-v0.2.1` | 校验共同源码版本为 `0.2.1`，构建、检查原生依赖并发布到 `latest` |
-| 推送 `mcp-v0.3.0-rc.1` | 校验共同源码版本为 `0.3.0-rc.1`，发布到 `next` |
-| 在匹配的 `mcp-v*` 标签上手动运行并取消 `dry_run` | 执行真实发布；分支上不允许真实发布 |
+| 在 `mcp-v0.2.1` 标签 ref 上手动运行并取消 `dry_run` | 校验共同源码版本为 `0.2.1`，构建、检查原生依赖并发布到 `latest` |
+| 在 `mcp-v0.3.0-rc.1` 标签 ref 上手动运行并取消 `dry_run` | 校验共同源码版本为 `0.3.0-rc.1`，发布到 `next` |
 
-MCP 标签不触发独立的桌面、CLI 或重复 MCP 构建。手动运行入口需要工作流先进入默认分支；预演可选择分支，标签上的预演也必须与源码版本一致。
+所有工作流都只能手动触发，push 和 PR 不再运行它们。MCP 发布工作流也不会触发独立的桌面、CLI 或重复 MCP 构建。手动运行入口需要工作流先进入默认分支；预演可选择分支，标签上的预演也必须与源码版本一致。
 
 ### 配置 npm 发布权限
 
@@ -548,12 +547,13 @@ GitHub 仓库的 **Settings → Environments → npm** 若已限制只允许 `cl
    ```
 
 2. 提交并推送改动，再运行一次 MCP 发布工作流的 `dry_run`。版本脚本同时同步 CLI 构建配置、MCP 锁文件和 DSH 集成元数据，详见[组件版本管理](../../docs/VERSIONING.md)。预演检查 tarball 的名称、版本、SHA-512、可执行入口、页面、DSH bundle 和固定版本的原生依赖声明；它不检查 npm 发布权限或注册表中的原生包是否已经可用。
-3. 按 [CLI 发布指南](../cli/docs/npm-distribution.md#ci-与发布)从该提交推送 `cli-v0.2.1`，先发布五个平台原生包和 CLI 入口。确认 [`platforms.json`](../cli/npm/platforms.json) 中五个原生包的 `0.2.1` 均可查询后再发布 MCP。即使只改动 MCP，也需要发布同版本 CLI；已发布版本不能用不同内容覆盖。
-4. 确认 MCP 的 npm 信任配置可用后，从同一提交创建并推送 MCP 标签：
+3. 按 [CLI 发布指南](../cli/docs/npm-distribution.md#ci-与发布)从该提交创建 `cli-v0.2.1` 标签，并在该标签 ref 上手动运行 CLI 发布工作流，先发布五个平台原生包和 CLI 入口。确认 [`platforms.json`](../cli/npm/platforms.json) 中五个原生包的 `0.2.1` 均可查询后再发布 MCP。即使只改动 MCP，也需要发布同版本 CLI；已发布版本不能用不同内容覆盖。
+4. 确认 MCP 的 npm 信任配置可用后，从同一提交创建 MCP 标签并手动运行 MCP 发布工作流：
 
    ```sh
    git tag mcp-v0.2.1
    git push origin mcp-v0.2.1
+   gh workflow run release-mcp.yml --ref mcp-v0.2.1 -f dry_run=false
    ```
 
 真实发布前会检查五个平台原生包的确切版本、平台字段和分发信息；任何一个缺失，或注册表返回权限／网络错误，都会停止发布。原生版本不依赖其 `latest` 或 `next` 标签，只需 MCP 引用的确切版本可用。`crossdesk-mcp-<平台>` 安装包会被拒绝；npm 只发布 `mcp-package` 中的通用包。

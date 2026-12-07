@@ -137,7 +137,7 @@ base64 -i "$HOME/Downloads/crossdesk-installer.p12" | pbcopy
 
 本机保存的 `crossdesk-notary` 钥匙串 Profile 不会同步到 GitHub runner。工作流使用上述 Secrets 在临时钥匙串中重建 Profile，自动选择与团队 ID 匹配的有效证书，配置签名工具无需交互访问这些临时私钥，并在任务结束时删除证书和公证凭据。无需额外设置钥匙串密码 Secret，也无需为当前 Developer ID 分发流程配置 provisioning profile。
 
-配置后先手动运行工作流：填写 `desktop_version`，勾选 `sign_macos`，确认 ARM64、Intel 的 `Notarize and staple macOS installer` 步骤均成功，再推送发布标签。需要先将工作流和配套脚本提交、推送到 GitHub，新的开关和步骤才会生效。
+配置后先手动运行工作流：填写 `desktop_version`，勾选 `sign_macos`，确认 ARM64、Intel 的 `Notarize and staple macOS installer` 步骤均成功，再在 `v*` 标签 ref 上手动运行发布构建。需要先将工作流和配套脚本提交、推送到 GitHub，新的开关和步骤才会生效。
 
 CI 最多等待公证 60 分钟；若 Apple 仍在处理，任务失败并阻止发布，但会保留 `macos-pending-notarization-*` 安装包及 `macos-notarization-*` JSON 诊断产物 14 天。下载产物后，按上一节用已保存的提交 ID 查询并附加票据，无需重复上传同一个包。不要将 pending 产物当作已经完成公证的发布包。
 
@@ -347,7 +347,7 @@ xmake r -d crossdesk
 
 原生客户端使用独立 Xcode 工程，可在 iOS 16+ 的 arm64 真机或 Apple Silicon Mac 上的 iOS 模拟器运行。构建与音视频、文件传输验证步骤见 [iOS 开发说明](../apps/ios/README.md)。
 
-[iOS CI](../.github/workflows/build-ios.yml) 可手动运行，修改 iOS 相关文件的 PR 和主构建工作流也会触发。它构建真机版，校验 arm64 架构、版本、源码信息和隐私声明，将未签名应用与调试符号打成 ZIP。使用该产物安装到真机前需自行签名。
+[iOS CI](../.github/workflows/build-ios.yml) 只能手动运行，不再由推送或 PR 触发。它构建真机版，校验 arm64 架构、版本、源码信息和隐私声明，将未签名应用与调试符号打成 ZIP。使用该产物安装到真机前需自行签名。
 
 ## 更新界面截图
 
@@ -357,7 +357,7 @@ README 的桌面图片直接由当前 Slint UI 渲染，生成命令见 [更新�
 
 原生控制端位于独立的 `apps/android` Gradle 工程，要求 Android 8.0+ arm64 设备，使用 SDK 36、NDK r28c 和 Xmake 3.1.1 或更新版本。构建、APK 安装与模拟器测试见 [Android 开发说明](../apps/android/README.md)。
 
-[Android CI](../.github/workflows/build-android.yml) 可手动运行，修改 Android 相关文件的 PR 和主构建工作流也会触发。它上传使用临时调试密钥签名的 Debug APK 和未签名的 Release APK，检查包名、版本、arm64 架构、16 KB 对齐、隐私政策、源码信息和 Debug 签名。Lint、单元测试及设备测试按需在本地运行。
+[Android CI](../.github/workflows/build-android.yml) 只能手动运行，不再由推送或 PR 触发。它上传使用临时调试密钥签名的 Debug APK 和未签名的 Release APK，检查包名、版本、arm64 架构、16 KB 对齐、隐私政策、源码信息和 Debug 签名。Lint、单元测试及设备测试按需在本地运行。
 
 全平台和独立 Android 标签发布都会调用[签名工作流](../.github/workflows/sign-android.yml)，对外提供可直接安装的 Release APK。自行使用 CI 的未签名产物时，按 [Release 签名说明](../apps/android/README.md#release-签名) 签名后再安装。
 
@@ -377,3 +377,5 @@ gh workflow run build.yml --ref main -f targets=windows-macos
 ```
 
 网页端在 Actions → Build and Release → Run workflow 中选择同名选项。只构建 Windows 与 macOS 时选 `windows-macos`；发布 job 仅在 `v*` 标签且 `targets=all` 时执行，其他情况只上传 Artifacts。
+
+仓库已关闭所有 `push` 触发（分支和标签都不再自动运行工作流），只能用 `workflow_dispatch` 手动触发。因此发版也要手动在标签 ref 上运行，例如 `gh workflow run build.yml --ref v1.7.2 -f targets=all`。

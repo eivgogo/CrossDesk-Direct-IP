@@ -213,12 +213,11 @@ and bundle validation** below.
 
 ## GitHub Actions
 
-[`Build iOS`](../../.github/workflows/build-ios.yml) can run independently from
-the Actions page. Pull requests changing the iOS app, MiniRTC, shared wire code
-or relevant build configuration also trigger it. The main
-[`Build and Release`](../../.github/workflows/build.yml) workflow calls the same
-workflow on branch/tag pushes and manual runs, and waits for its result before
-publishing a version-tag release.
+[`Build iOS`](../../.github/workflows/build-ios.yml) is manual-only and must be
+started from the Actions page; pushes and pull requests no longer trigger it.
+The main [`Build and Release`](../../.github/workflows/build.yml) workflow is
+manual-only as well and calls the same workflow, waiting for its result before
+publishing a release when it is dispatched on a `v` tag ref.
 
 The workflow builds with the minimum supported Xmake version (3.1.1) and retains
 the pinned Xcode/SDK, dependency cache, native input validation, unsigned arm64
@@ -248,11 +247,11 @@ git tag ios-v1.7.6-20261112
 git push origin ios-v1.7.6-20261112
 ```
 
-The tag starts only the iOS build and publishes its unsigned ZIP to a dedicated
-GitHub Release and the existing download server. The tag version must match the
-iOS target, and its date must be valid. To retry a release, run `Release Mobile`
-manually and enter the existing tag in `source_tag`; it builds that tag's source
-even when the workflow is dispatched from a different branch. Source metadata
+Pushing the tag does not start anything; run `Release Mobile` manually and enter
+that tag in `source_tag`. The run starts only the iOS build and publishes its
+unsigned ZIP to a dedicated GitHub Release and the existing download server. The
+tag version must match the iOS target, and its date must be valid. The workflow
+builds the tagged source even when it is dispatched from a different branch. Source metadata
 records the iOS tag and exact application/MiniRTC commits.
 
 Mobile releases keep the desktop `latest` tag and GitHub's latest release
