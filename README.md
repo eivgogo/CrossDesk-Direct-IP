@@ -1,71 +1,44 @@
 <div align="center">
-  <img src="docs/images/crossdesk-banner.svg" width="420" alt="CrossDesk logo with the icon on the left and a two-tone wordmark on the right" />
-  <p>A lightweight, cross-platform LAN remote desktop that controls computers over direct IP, with DeskHub for viewing and controlling multiple desktops.</p>
-  <p><a href="https://www.crossdesk.cn/">Website</a> · <a href="https://github.com/kunkundi/crossdesk/releases">Download</a> · <a href="#build">Build guide</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a> · <a href="README_JA.md">日本語</a></p>
+  <img src="docs/images/crossdesk-banner.svg" width="420" alt="CrossDesk banner" />
+  <h1>CrossDesk Direct IP</h1>
+  <p>A direct-IP-only fork of <a href="https://github.com/kunkundi/crossdesk">CrossDesk</a> — no cloud, no relay, no self-hosted server, no official auto-update.</p>
+  <p><a href="https://github.com/eivgogo/CrossDesk-Direct-IP/releases">Download</a> · <a href="#build">Build guide</a> · <a href="#differences">Differences from upstream</a> · <a href="README_ZH.md">中文</a> · <a href="README_RU.md">Русский</a> · <a href="README_JA.md">日本語</a></p>
 </div>
 
-> **This branch is direct-IP only.** Device ID, self-hosted servers, TURN relay, HTTP proxy, CLI/MCP/Web ID access, and official automatic updates have been removed. Only direct IP on desktop and mobile remains. Some generic documentation below may still describe upstream features; this notice and the settings UI take precedence.
+> **Unofficial fork — direct IP only.** This repository is renamed **CrossDesk Direct IP** to make the difference from upstream explicit. Device ID, self-hosted servers, TURN relay, HTTP proxy, CLI/MCP/Web ID access, and official automatic updates have been removed; only direct IP on desktop and mobile remains. Some generic documentation below may still describe upstream features — this notice, the [differences table](#differences), and the settings UI take precedence.
 
 <div align="center">
 
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20iOS%20%7C%20Android%20%7C%20HarmonyOS-blue?style=flat)](#download)
 
-[![Clients](https://img.shields.io/badge/client-Desktop%20%7C%20Mobile%20%7C%20Web%20%7C%20CLI-2ea44f?style=flat)](#download)
+[![Clients](https://img.shields.io/badge/client-Desktop%20%7C%20Mobile-2ea44f?style=flat)](#download)
 
-[![Release](https://img.shields.io/github/v/release/kunkundi/crossdesk?style=flat)](https://github.com/kunkundi/crossdesk/releases)
-[![npm](https://img.shields.io/npm/v/%40chunkdash%2Fcrossdesk-cli?style=flat)](https://www.npmjs.com/package/@chunkdash/crossdesk-cli)
-[![Build](https://img.shields.io/github/actions/workflow/status/kunkundi/crossdesk/build.yml?style=flat&label=build)](https://github.com/kunkundi/crossdesk/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/eivgogo/CrossDesk-Direct-IP?style=flat)](https://github.com/eivgogo/CrossDesk-Direct-IP/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/kunkundi/crossdesk?style=flat&label=stars)](https://github.com/kunkundi/crossdesk/stargazers)
 
 </div>
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/17514?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/17514" alt="kunkundi%2Fcrossdesk | Trendshift" width="250" height="55"/></a>
-</p>
-
-<p align="center">
-  <a href="https://trendshift.io/repositories/17514?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/17514/daily?language=C%2B%2B" alt="kunkundi%2Fcrossdesk | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/17514?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/17514/weekly?language=C%2B%2B" alt="kunkundi%2Fcrossdesk | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/17514?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/17514/monthly?language=C%2B%2B" alt="kunkundi%2Fcrossdesk | Trendshift" width="250" height="55"/></a>
-</p>
-
-## Special Sponsors
-
-<table border="1">
-<tbody>
-  <tr>
-    <td align="center" valign="middle" width="160">
-      <a href="https://crossdesk.hualong-ai.com/">
-        <img src="apps/desktop/src/gui/ui/icons/sponsors/hualongai.png" width="128" height="128" alt="HuaLongAI 华龙算力" />
-      </a>
-    </td>
-    <td valign="middle">
-      <p><strong><a href="https://crossdesk.hualong-ai.com/">HuaLongAI 华龙算力</a></strong></p>
-      <p>A stable, efficient API relay for Codex, zero-injection Kiro, and Claude models. HuaLongAI sources 100% of its models directly from official providers, with no substitutions. It offers high availability and reports an average SLA above 99.2%. Token-level billing lets you verify each charge. Enterprise contracts and invoices are available.</p>
-    </td>
-  </tr>
-</tbody>
-<tbody>
-  <tr>
-    <td align="center" valign="middle" width="160">
-      <a href="https://zhenapi.ai/p/crossdesk">
-        <img src="apps/desktop/src/gui/ui/icons/sponsors/zhenapi.png" width="128" height="128" alt="ZhenAPI.AI 真API" />
-      </a>
-    </td>
-    <td valign="middle">
-      <p><strong><a href="https://zhenapi.ai/p/crossdesk">ZhenAPI.AI 真API</a></strong></p>
-      <p>A transparent, reliable enterprise-grade LLM API relay supporting the full lineup of Claude, Codex, GPT, Gemini, DeepSeek, and more. 100% official full-power sources with zero substitutions; transparent pay-as-you-go billing with non-expiring credits, free signup trial credit, enterprise contracts, and invoices.</p>
-    </td>
-  </tr>
-</tbody>
-</table>
-
 ## Overview
 
-CrossDesk is a direct-IP LAN remote desktop for computers and mobile controllers, with a desktop wall for viewing and controlling multiple devices together. It is built on [MiniRTC](https://github.com/kunkundi/minirtc). Device ID, self-hosting, TURN relay, HTTP proxy, CLI/MCP/Web ID access, and official automatic updates are removed.
+CrossDesk Direct IP is an unofficial fork of [CrossDesk](https://github.com/kunkundi/crossdesk), a lightweight cross-platform remote desktop built on [MiniRTC](https://github.com/kunkundi/minirtc). It keeps the desktop and mobile clients, DeskHub, file transfers, and trusted devices, and removes every feature that depends on a server you do not control.
 
-[Features](#features) · [Download and platforms](#download) · [Build guide](#build) · [Quick start](#quick-start) · [Direct IP](#lan-direct) · [Trusted devices](#trusted-devices) · [Preview](#preview) · [User guide](docs/USER_GUIDE_EN.md) · [Documentation and feedback](#development) · [Sponsor](#sponsor)
+<a id="differences"></a>
+
+## Differences from upstream
+
+| Area | Upstream CrossDesk | CrossDesk Direct IP |
+| --- | --- | --- |
+| Connection | Device ID through a signaling server, or direct IP | **Direct IP only** (LAN, VPN, public IP) |
+| Self-hosted server | Supported | **Removed** |
+| TURN relay and HTTP proxy | Supported | **Removed** |
+| Web client, CLI, MCP | Device-ID access | **Removed** |
+| Updates | Official update check and auto-update | **Manual download from Releases** |
+| CI | Push and tag triggered | **Manual `workflow_dispatch` only** |
+| Release signing | SignPath and Apple certificates | **Unsigned builds** |
+
+Everything else — codecs, DeskHub, file transfer, trusted devices, and unattended access — follows upstream.
+
+[Features](#features) · [Differences](#differences) · [Download and platforms](#download) · [Build guide](#build) · [Quick start](#quick-start) · [Direct IP](#lan-direct) · [Trusted devices](#trusted-devices) · [Preview](#preview) · [User guide](docs/USER_GUIDE_EN.md) · [Documentation and feedback](#development)
 
 <a id="features"></a>
 
@@ -85,7 +58,7 @@ CrossDesk is a direct-IP LAN remote desktop for computers and mobile controllers
 
 ## Download and platform support
 
-Get a package matching your OS and CPU architecture from the [website](https://www.crossdesk.cn/) or [GitHub Releases](https://github.com/kunkundi/crossdesk/releases).
+Get a package matching your OS and CPU architecture from the [Releases page](https://github.com/eivgogo/CrossDesk-Direct-IP/releases). Builds are produced by GitHub Actions from this repository; they are unsigned, so macOS and Windows show the usual first-launch warnings.
 
 | Platform | Support and installation |
 | --- | --- |
@@ -113,8 +86,8 @@ Choose the package for your operating system and processor. Some development fea
 The desktop client uses Xmake. Install Git, Xmake 3.1.1 or newer, and the toolchain and dependencies for your platform, then clone the source and submodules:
 
 ```bash
-git clone --recurse-submodules https://github.com/kunkundi/crossdesk.git
-cd crossdesk
+git clone --recurse-submodules https://github.com/eivgogo/CrossDesk-Direct-IP.git
+cd CrossDesk-Direct-IP
 ```
 
 - **Desktop:** follow the [Windows](docs/BUILD_EN.md#windows), [macOS](docs/BUILD_EN.md#macos), or [Linux](docs/BUILD_EN.md#linux) steps to configure, build, and run. See the [full build guide](docs/BUILD_EN.md) for packaging, signing, and CI configuration.
@@ -284,55 +257,21 @@ This branch contains no signaling server, TURN relay, or self-hosted configurati
 - [Architecture and integration](docs/README.md#构建与集成) (Chinese): GUI and connection architecture, CLI / MCP interfaces, and platform support.
 - [Versions and releases](docs/VERSIONING.md) (Chinese): component version synchronization, release numbering, and update manifests.
 
-Open **Feedback & suggestions** from the desktop main menu to export diagnostic logs and [report an issue](https://github.com/kunkundi/crossdesk/issues). Include both operating systems, client versions, connection mode, error message, and reproduction steps. Review logs and screenshots for private information before sharing. See [feedback and diagnostic logs](docs/USER_GUIDE_EN.md#feedback).
+Open **Feedback & suggestions** from the desktop main menu to export diagnostic logs and [report an issue](https://github.com/eivgogo/CrossDesk-Direct-IP/issues). Include both operating systems, client versions, connection mode, error message, and reproduction steps. Review logs and screenshots for private information before sharing. See [feedback and diagnostic logs](docs/USER_GUIDE_EN.md#feedback).
 
 <a id="sponsor"></a>
 
-## Sponsors and support
+## Supporting upstream
 
-### Backers
-
-<p>
-  <a href="https://afdian.com/u/41c14324f4b511ee8d785254001e7c00"><img src="docs/images/backers/tantiancheng.png" width="48" height="48" alt="TanTianCheng" /></a>
-  <a href="https://afdian.com/u/0229e818d9a711f1b32852540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_KwnM" /></a>
-  <a href="https://afdian.com/u/1dfe098add7011f180f252540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_k7rE" /></a>
-  <a href="https://afdian.com/u/52890a84df4011f1be6a525400c8052f"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_52890" /></a>
-  <a href="https://afdian.com/u/49d40918e87311efb07a5254001e7c00"><img src="docs/images/backers/xs-guend.png" width="48" height="48" alt="XS.GUEND" /></a>
-  <a href="https://afdian.com/u/e9addbece5b211f1970052540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_e9add" /></a>
-  <a href="https://afdian.com/u/ec7329c4bc1511eda50252540025c377"><img src="docs/images/backers/afdian-avatar-yellow.png" width="48" height="48" alt="爱发电用户_ucXS" /></a>
-  <a href="https://afdian.com/u/16035876e7dd11f19a125254001e7c00"><img src="docs/images/backers/afdian-avatar-blue.png" width="48" height="48" alt="爱发电用户_Bvxr" /></a>
-  <a href="https://afdian.com/u/16e41a40e81011f1916a52540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_YBPw" /></a>
-  <a href="https://afdian.com/u/71c92d5ea13f11ed9aa55254001e7c00"><img src="docs/images/backers/wang-songya.png" width="48" height="48" alt="汪凇涯" /></a>
-  <a href="https://afdian.com/u/6015f4c0e88011f184be525400c8052f"><img src="docs/images/backers/afdian-avatar-blue.png" width="48" height="48" alt="Google" /></a>
-  <a href="https://afdian.com/u/6d43b79ce9b411f198c952540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_6d43b" /></a>
-  <a href="https://afdian.com/u/415f656eea1711f187dd52540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_3kYf" /></a>
-  <a href="https://afdian.com/u/24dcb50cebc211f1a8a852540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_24dcb" /></a>
-  <a href="https://afdian.com/u/7ce8a018ebcb11f1ad9352540025c377"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_7ce8a" /></a>
-  <a href="https://afdian.com/u/c01fb29cc9c011efa6c052540025c377"><img src="docs/images/backers/trixie.png" width="48" height="48" alt="Trixie" /></a>
-  <a href="https://afdian.com/u/42db1258ebed11f18cfa5254001e7c00"><img src="docs/images/backers/afdian-avatar-purple.png" width="48" height="48" alt="爱发电用户_42db1" /></a>
-</p>
-
-### Become a sponsor
-
-If CrossDesk is useful to you, consider sponsoring its continued development, cross-platform testing, and maintenance through one of the platforms below. Thank you for your support!
-
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-FF6433?logo=kofi&logoColor=white)](https://ko-fi.com/kunkundi)
-[![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-C93C45?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/kunkundi)
-[![AFDIAN](https://img.shields.io/badge/AFDIAN-946CE6?logo=afdian&logoColor=white)](https://afdian.com/a/kunkundi)
+This fork does not accept sponsorships or donations. If CrossDesk Direct IP is useful to you, consider supporting the original project instead: [Ko-fi](https://ko-fi.com/kunkundi) · [GitHub Sponsors](https://github.com/sponsors/kunkundi) · [AFDIAN](https://afdian.com/a/kunkundi).
 
 ## Acknowledgements and license
 
-Thanks to [HelloGitHub](https://hellogithub.com/), [Ruanyf Weekly](https://github.com/ruanyf/weekly), and the [LinuxDo](https://linux.do) community for featuring CrossDesk and contributing feedback.
+This project is an unofficial fork of [CrossDesk](https://github.com/kunkundi/crossdesk) by JUNKUN DI. Thanks to HelloGitHub, Ruanyf Weekly, and the LinuxDo community for featuring the original project.
 
 Copyright (c) 2026 JUNKUN DI.
 
-CrossDesk is licensed under [GPL-3.0-only](LICENSE). See the [Privacy Policy](PRIVACY.md#english).
+CrossDesk Direct IP is distributed under [GPL-3.0-only](LICENSE), the same license as upstream. See the [Privacy Policy](PRIVACY.md#english).
 
-### Code signing policy
+Upstream releases are signed through SignPath and Apple certificates; builds from this fork are unsigned and not notarized.
 
-CrossDesk uses SignPath.io to sign official Windows releases built from this repository.
-
-**Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).**
-
-- **Committers and reviewers:** [kunkundi](https://github.com/kunkundi)
-- **Approvers:** [kunkundi](https://github.com/kunkundi)
