@@ -1,5 +1,7 @@
 #include "keyboard_capturer.h"
 
+#include <imm.h>
+
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -51,6 +53,16 @@ void MaskLocalWinPress() {
   mask[1].ki.dwFlags = KEYEVENTF_KEYUP;
   if (SendInput(2, mask, sizeof(INPUT)) == 1)
     SendInput(1, &mask[1], sizeof(INPUT));
+}
+
+// True when the foreground thread types through an IME instead of a plain
+// layout. ImmIsIME is not enough: several IMEs keep a handle that some Windows
+// versions no longer classify as an IME, so also ask for the IME file name,
+// which only an IME keyboard layout provides.
+bool IsImeLayout(HKL layout) {
+  if (!layout) return false;
+  if (ImmIsIME(layout)) return true;
+  return ImmGetIMEFileNameW(layout, nullptr, 0) > 0;
 }
 
 int SideSpecificKey(int vk, UINT scan, bool extended) {
@@ -219,6 +231,12 @@ bool PlatformKeyboardCapturer::CaptureLayoutText(int code, uint32_t scan_code) {
   const HKL layout = GetKeyboardLayout(capture_window_thread_);
   if (layout != dead_key_layout_) CancelDeadKey();
   if (!layout || (code == VK_SPACE && !dead_key_layout_ && !altgr)) return false;
+  // A selected IME owns composition, and ToUnicodeEx would only report its base
+  // layout, so resolving text here would send Latin letters for the pinyin the
+  // user is typing. Forward the physical keys instead and let the remote input
+  // method compose, which is what the macOS controller already does when its
+  // input source has no key layout data.
+  if (IsImeLayout(layout)) return false;
 
   // The hook swallows these keys before Windows updates its asynchronous
   // state. Translate on the capture thread with the foreground window's layout.
