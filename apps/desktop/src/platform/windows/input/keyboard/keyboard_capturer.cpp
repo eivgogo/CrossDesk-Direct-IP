@@ -65,6 +65,16 @@ bool IsImeLayout(HKL layout) {
   return ImmGetIMEFileNameW(layout, nullptr, 0) > 0;
 }
 
+// Record the first observation and every later change, so a session log shows
+// whether the controller typed through an IME or a plain layout.
+bool SampleImeLayout(HKL layout) {
+  const bool ime = IsImeLayout(layout);
+  static std::atomic<int> observed{-1};
+  if (observed.exchange(ime ? 1 : 0) != (ime ? 1 : 0))
+    LOG_INFO("Keyboard input method selected, ime={}", ime);
+  return ime;
+}
+
 int SideSpecificKey(int vk, UINT scan, bool extended) {
   if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU) {
     const UINT side = MapVirtualKeyW((scan & 0xFF) | (extended ? 0xE000 : 0),
@@ -236,7 +246,7 @@ bool PlatformKeyboardCapturer::CaptureLayoutText(int code, uint32_t scan_code) {
   // user is typing. Forward the physical keys instead and let the remote input
   // method compose, which is what the macOS controller already does when its
   // input source has no key layout data.
-  if (IsImeLayout(layout)) return false;
+  if (SampleImeLayout(layout)) return false;
 
   // The hook swallows these keys before Windows updates its asynchronous
   // state. Translate on the capture thread with the foreground window's layout.
