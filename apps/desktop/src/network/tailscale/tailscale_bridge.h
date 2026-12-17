@@ -94,10 +94,6 @@ class TailscaleBridge : public lan::TailnetRouter {
   TailscaleStatus status_;
 };
 
-// True for the Tailscale IPv4 CGNAT range (100.64.0.0/10) and the Tailscale
-// IPv6 ULA prefix. Does not require the bridge to be running.
-bool IsTailscaleAddressLiteral(const std::string& host);
-
 }  // namespace crossdesk
 
 #endif

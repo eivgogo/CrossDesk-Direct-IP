@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"tailscale.com/ipn/ipnstate"
+	"tailscale.com/net/netns"
 	"tailscale.com/tsnet"
 )
 
@@ -172,13 +173,31 @@ func (a *app) start(authKey, controlURL string) error {
 	if err := os.MkdirAll(a.stateDir, 0o700); err != nil {
 		return fmt.Errorf("create state directory: %w", err)
 	}
+	// On macOS tsnet binds control-plane sockets to the physical interface of
+	// the default route. With a fake-IP TUN proxy (Clash/Surge etc.) that
+	// binding sends the connection around the TUN and the dial hangs forever.
+	// Let the OS route decide unless explicitly disabled for debugging.
+	if os.Getenv("CROSSDESK_TAILSCALE_DISABLE_BIND") != "0" {
+		netns.SetDisableBindConnToInterface(log.Printf, true)
+	}
+	debug := os.Getenv("CROSSDESK_TAILSCALE_DEBUG") == "1"
+	debugLog := func(format string, args ...any) {}
+	if debug {
+		debugLog = func(format string, args ...any) {
+			line := fmt.Sprintf(format, args...)
+			if authKey != "" {
+				line = strings.ReplaceAll(line, authKey, "<redacted>")
+			}
+			log.Printf("tsnet: %s", line)
+		}
+	}
 	srv := &tsnet.Server{
 		Dir:        a.stateDir,
 		Hostname:   a.hostname,
 		AuthKey:    authKey,
 		ControlURL: controlURL,
 		Ephemeral:  false,
-		Logf:       func(format string, args ...any) {},
+		Logf:       debugLog,
 		UserLogf:   func(format string, args ...any) { log.Printf(format, args...) },
 	}
 	a.mu.Lock()

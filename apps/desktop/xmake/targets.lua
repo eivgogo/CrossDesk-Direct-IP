@@ -923,7 +923,15 @@ function setup_targets()
             local target_dir = path.absolute(target:targetdir())
             local helper = path.join(target_dir, helper_name)
             os.mkdir(target_dir)
-            os.vrunv("go", {"build", "-trimpath", "-ldflags", "-s -w", "-o", helper, "."}, {curdir = bridge_dir})
+            -- Go must match the architecture xmake is building (e.g. the
+            -- Windows x86 job runs on an amd64 host). -buildvcs=false avoids
+            -- git ownership failures inside CI build containers.
+            local goos = ({windows = "windows", macosx = "darwin", linux = "linux"})[target:plat()]
+            local goarch = ({x86 = "386", x64 = "amd64", x86_64 = "amd64",
+                amd64 = "amd64", arm64 = "arm64", arm = "arm"})[target:arch()]
+            if goos then os.setenv("GOOS", goos) end
+            if goarch then os.setenv("GOARCH", goarch) end
+            os.vrunv("go", {"build", "-buildvcs=false", "-trimpath", "-ldflags", "-s -w", "-o", helper, "."}, {curdir = bridge_dir})
         end)
 
     target("crossdesk")

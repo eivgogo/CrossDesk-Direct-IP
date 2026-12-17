@@ -115,42 +115,6 @@ fs::path FindHelper() {
 
 }  // namespace
 
-bool IsTailscaleAddressLiteral(const std::string& host) {
-  const auto trimmed = TrimTrailingDot(host);
-  // Parse dotted-quad IPv4 manually so this check does not depend on the
-  // platform's sockets library being initialized (notably on Windows).
-  unsigned char bytes[4] = {0, 0, 0, 0};
-  int parts = 0;
-  size_t start = 0;
-  bool ipv4 = true;
-  for (size_t i = 0; i <= trimmed.size() && ipv4; ++i) {
-    if (i != trimmed.size() && trimmed[i] != '.') continue;
-    const size_t length = i - start;
-    if (length == 0 || length > 3 || parts >= 4) {
-      ipv4 = false;
-      break;
-    }
-    unsigned value = 0;
-    for (size_t j = start; j < i; ++j) {
-      const unsigned char c = static_cast<unsigned char>(trimmed[j]);
-      if (c < '0' || c > '9') {
-        ipv4 = false;
-        break;
-      }
-      value = value * 10 + static_cast<unsigned>(c - '0');
-    }
-    if (!ipv4 || value > 255) {
-      ipv4 = false;
-      break;
-    }
-    bytes[parts++] = static_cast<unsigned char>(value);
-    start = i + 1;
-  }
-  if (ipv4 && parts == 4)
-    return bytes[0] == 100 && (bytes[1] & 0xC0) == 64;
-  const auto lower = Lower(trimmed);
-  return lower.rfind("fd7a:115c:a1e0:", 0) == 0;
-}
 
 struct TailscaleBridge::Impl {
   long pid = -1;
