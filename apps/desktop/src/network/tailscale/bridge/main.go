@@ -78,7 +78,6 @@ type udpSession struct {
 	peerIP     string
 	tsIn       net.PacketConn
 	lo         *net.UDPConn
-	tsOut      net.Conn
 	done       chan struct{}
 	closeOnce  sync.Once
 }
@@ -88,7 +87,6 @@ func (s *udpSession) close() {
 		close(s.done)
 		s.tsIn.Close()
 		s.lo.Close()
-		s.tsOut.Close()
 	})
 }
 
@@ -499,8 +497,6 @@ func (a *app) addUDP(localPort, remotePort int, peer string) error {
 	}
 	a.udpMu.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 	tsIn, err := srv.ListenPacket("udp4", net.JoinHostPort(ip4, strconv.Itoa(localPort)))
 	if err != nil {
 		return fmt.Errorf("listen tailnet udp %s:%d: %w", ip4, localPort, err)
@@ -522,19 +518,12 @@ func (a *app) addUDP(localPort, remotePort int, peer string) error {
 		cleanup()
 		return fmt.Errorf("listen loopback udp 127.0.0.1:%d: %w", remotePort, err)
 	}
-	tsOut, err := srv.Dial(ctx, "udp4", net.JoinHostPort(ip, strconv.Itoa(remotePort)))
-	if err != nil {
-		cleanup()
-		lo.Close()
-		return fmt.Errorf("dial tailnet udp %s:%d: %w", ip, remotePort, err)
-	}
 	s := &udpSession{
 		localPort:  localPort,
 		remotePort: remotePort,
 		peerIP:     ip,
 		tsIn:       tsIn,
 		lo:         lo,
-		tsOut:      tsOut,
 		done:       make(chan struct{}),
 	}
 	a.udpMu.Lock()
@@ -556,6 +545,7 @@ func (a *app) addUDP(localPort, remotePort int, peer string) error {
 	}()
 	go func() {
 		buf := make([]byte, 65535)
+		target := &net.UDPAddr{IP: net.ParseIP(ip), Port: remotePort}
 		for {
 			n, from, err := s.lo.ReadFromUDP(buf)
 			if err != nil {
@@ -564,15 +554,11 @@ func (a *app) addUDP(localPort, remotePort int, peer string) error {
 			if !from.IP.IsLoopback() || from.Port != localPort {
 				continue
 			}
-			if _, err := s.tsOut.Write(buf[:n]); err != nil {
-				return
-			}
-		}
-	}()
-	go func() {
-		buf := make([]byte, 512)
-		for {
-			if _, err := s.tsOut.Read(buf); err != nil {
+			// Send from the same tailnet socket that owns the advertised port.
+			// A separate tsnet.Dial uses an ephemeral tailnet source port,
+			// which a native Tailscale peer can reject as not matching the
+			// host candidate in the answer SDP.
+			if _, err := s.tsIn.WriteTo(buf[:n], target); err != nil {
 				return
 			}
 		}

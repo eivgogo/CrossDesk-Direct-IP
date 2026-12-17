@@ -44,6 +44,12 @@ struct Session {
   uint64_t epoch = 0, receive_seq = 0, send_seq = 0;
   // Virtual loopback UDP port reserved in the embedded Tailscale helper.
   unsigned tailnet_udp_port = 0;
+  bool tailnet_udp_ready = false;
+  // Incoming tailnet peers receive our tailnet IP in the answer candidates.
+  // Embedded desktop peers normalize remote candidates back to 127.0.0.1;
+  // native Tailscale peers (for example a phone VPN client) use the tailnet IP
+  // directly.
+  bool tailnet_advertise_local = false;
   std::chrono::steady_clock::time_point deadline;
   MiniRtcPeerPtr* peer = nullptr;  // Only published/cleared by the manager.
   std::atomic<bool> closing{false}, authorized{false}, ready{false},
@@ -132,6 +138,7 @@ class SessionManager {
   void RetireListener(uint64_t id);
   void SetListenerError(const std::string& address, unsigned port,
                         const std::string& error);
+  bool StartTailnetUdp(const SessionPtr& session, unsigned remote_port);
   MiniRtcPeerPtr* controller_peer_ = nullptr;
   Identity identity_;
   Hooks hooks_;

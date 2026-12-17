@@ -3,6 +3,8 @@
 #include <openssl/crypto.h>
 
 #include <algorithm>
+#include <optional>
+#include <sstream>
 #include <thread>
 
 #ifdef _WIN32
@@ -27,6 +29,76 @@ std::pair<unsigned, unsigned> TailnetUdpPorts(const std::string& session_id,
   const unsigned base = kBase + static_cast<unsigned>(hash % kSlots) * 2;
   return offerer ? std::make_pair(base, base + 1)
                  : std::make_pair(base + 1, base);
+}
+
+struct TailnetOfferCandidate {
+  std::string address;
+  unsigned port = 0;
+  bool loopback = false;
+};
+
+std::optional<TailnetOfferCandidate> FindTailnetOfferCandidate(
+    const std::string& sdp, const std::string& peer_address) {
+  std::optional<TailnetOfferCandidate> loopback, matching, first;
+  std::istringstream input(sdp);
+  std::string line;
+  while (std::getline(input, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    if (line.rfind("a=candidate:", 0) != 0) continue;
+    std::istringstream fields(line);
+    std::string foundation, component, transport, priority, address,
+        port_text, typ, kind, extra;
+    if (!(fields >> foundation >> component >> transport >> priority >>
+          address >> port_text >> typ >> kind))
+      continue;
+    if (fields >> extra) continue;
+    if (component != "1" || (transport != "UDP" && transport != "udp") ||
+        typ != "typ" || kind != "host" ||
+        address.find(':') != std::string::npos)
+      continue;
+    unsigned long port = 0;
+    try {
+      port = std::stoul(port_text);
+    } catch (...) {
+      continue;
+    }
+    if (!port || port > 65535) continue;
+    TailnetOfferCandidate candidate{address, static_cast<unsigned>(port),
+                                    address == "127.0.0.1"};
+    if (candidate.loopback) {
+      if (!loopback) loopback = candidate;
+    } else {
+      if (!first) first = candidate;
+      if (address == peer_address) matching = candidate;
+    }
+  }
+  if (matching) return matching;
+  if (loopback) return loopback;
+  return first;
+}
+
+std::string AdvertiseTailnetLocalAddress(const std::string& text,
+                                         const std::string& address) {
+  if (address.empty()) return text;
+  std::istringstream input(text);
+  std::string line, out;
+  bool first_line = true;
+  while (std::getline(input, line)) {
+    if (!first_line) out += '\n';
+    first_line = false;
+    const bool cr = !line.empty() && line.back() == '\r';
+    if (cr) line.pop_back();
+    if (line.rfind("a=candidate:", 0) == 0) {
+      const auto pos = line.find(" 127.0.0.1 ");
+      if (pos != std::string::npos) line.replace(pos + 1, 9, address);
+    } else if (line.rfind("c=IN IP4 127.0.0.1", 0) == 0) {
+      line.replace(9, 9, address);
+    }
+    out += line;
+    if (cr) out += '\r';
+  }
+  if (!text.empty() && text.back() == '\n') out += '\n';
+  return out;
 }
 }  // namespace
 namespace {
@@ -519,6 +591,20 @@ void SessionManager::Fail(const SessionPtr& s, const std::string& error,
   }
   Close(s, error);
 }
+bool SessionManager::StartTailnetUdp(const SessionPtr& s, unsigned remote_port) {
+  if (!s || s->tailnet_udp_ready) return true;
+  std::string relay_error;
+  if (!tailnet_ ||
+      !tailnet_->AddUdpSession(s->tailnet_udp_port, remote_port,
+                               s->channel->remote_address, relay_error)) {
+    if (hooks_.diagnostic)
+      hooks_.diagnostic("tailscale udp relay: " + relay_error);
+    Fail(s, "TailscaleMediaUnavailable");
+    return false;
+  }
+  s->tailnet_udp_ready = true;
+  return true;
+}
 void SessionManager::Prepare(const SessionPtr& s) {
   size_t admitted = 0;
   for (auto& [_, other] : sessions_)
@@ -544,19 +630,26 @@ void SessionManager::Prepare(const SessionPtr& s) {
   unsigned local_udp_port = 0;
   if (loopback_relay) {
     const auto ports = TailnetUdpPorts(s->session_id, !s->incoming);
-    std::string relay_error;
-    if (!tailnet_ ||
-        !tailnet_->AddUdpSession(ports.first, ports.second,
-                                 s->channel->remote_address, relay_error)) {
-      if (hooks_.diagnostic)
-        hooks_.diagnostic("tailscale udp relay: " + relay_error);
-      Fail(s, "TailscaleMediaUnavailable");
-      return;
-    }
     s->tailnet_udp_port = ports.first;
+    s->tailnet_advertise_local = s->incoming;
     local_udp_port = ports.first;
     direct_local = "127.0.0.1";
     direct_remote = "127.0.0.1";
+    if (!s->incoming) {
+      // The controller knows its peer's candidate port up front. The host
+      // learns it from the offer, because a native Tailscale peer (for
+      // example a phone VPN client) chooses its own UDP port.
+      std::string relay_error;
+      if (!tailnet_ ||
+          !tailnet_->AddUdpSession(ports.first, ports.second,
+                                   s->channel->remote_address, relay_error)) {
+        if (hooks_.diagnostic)
+          hooks_.diagnostic("tailscale udp relay: " + relay_error);
+        Fail(s, "TailscaleMediaUnavailable");
+        return;
+      }
+      s->tailnet_udp_ready = true;
+    }
   }
   auto work = hooks_.prepare(s);
   prepare_jobs_.push_back(
@@ -714,6 +807,12 @@ void SessionManager::Message(const SessionPtr& s, const std::string& text) {
   }
   if (type == "offer") {
     Check(s->incoming && s->phase == Session::AwaitOffer);
+    if (s->channel->tailnet && !s->tailnet_udp_ready) {
+      const auto& sdp = j.at("sdp").get_ref<const std::string&>();
+      const auto candidate =
+          FindTailnetOfferCandidate(sdp, s->channel->remote_address);
+      if (candidate && !StartTailnetUdp(s, candidate->port)) return;
+    }
     s->phase = Session::Negotiating;
     s->deadline = Clock::now() + std::chrono::seconds(15);
   } else if (type == "answer") {
@@ -723,6 +822,13 @@ void SessionManager::Message(const SessionPtr& s, const std::string& text) {
     Check(type == "candidate" &&
           (s->phase == Session::AwaitAnswer ||
            s->phase == Session::Negotiating || s->phase == Session::Connected));
+  if (type == "candidate" && s->incoming && s->channel->tailnet &&
+      !s->tailnet_udp_ready && j.contains("candidate") &&
+      j["candidate"].is_string()) {
+    const auto candidate = FindTailnetOfferCandidate(
+        j["candidate"].get<std::string>(), s->channel->remote_address);
+    if (candidate && !StartTailnetUdp(s, candidate->port)) return;
+  }
   if (MiniRtcReceiveDirectSignal(s->peer, text.data(), text.size()) != 0)
     Fail(s, "InvalidSignal");
 }
@@ -993,16 +1099,20 @@ void SessionManager::Tick() {
               j.at("user_id") == s->local_id &&
               j.at("remote_user_id") == s->remote_id);
         const auto type = j.at("type").get<std::string>();
+        auto payload = j.at("sdp").get<std::string>();
+        if (s->tailnet_advertise_local && s->channel->tailnet)
+          payload = AdvertiseTailnetLocalAddress(payload,
+                                                 s->channel->local_address);
         Json out;
         if (type == "offer" || type == "answer")
-          out = {{"type", type}, {"sdp", j.at("sdp")}};
+          out = {{"type", type}, {"sdp", std::move(payload)}};
         else {
           Check(type == "new_candidate");
           out = {{"type", "candidate"}, {"ufrag", j.at("ufrag")}};
-          if (j.at("sdp") == "a=end-of-candidates\r\n")
+          if (payload == "a=end-of-candidates\r\n")
             out["end_of_candidates"] = true;
           else
-            out["candidate"] = j.at("sdp");
+            out["candidate"] = std::move(payload);
         }
         if (!Send(s, std::move(out), true)) break;
       } catch (...) {
