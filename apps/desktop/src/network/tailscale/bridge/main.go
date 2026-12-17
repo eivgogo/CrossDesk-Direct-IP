@@ -77,9 +77,8 @@ type udpSession struct {
 	remotePort int
 	peerIP     string
 	tsIn       net.PacketConn
-	loOut      net.PacketConn
+	lo         *net.UDPConn
 	tsOut      net.Conn
-	loIn       *net.UDPConn
 	done       chan struct{}
 	closeOnce  sync.Once
 }
@@ -88,9 +87,8 @@ func (s *udpSession) close() {
 	s.closeOnce.Do(func() {
 		close(s.done)
 		s.tsIn.Close()
-		s.loOut.Close()
+		s.lo.Close()
 		s.tsOut.Close()
-		s.loIn.Close()
 	})
 }
 
@@ -510,7 +508,16 @@ func (a *app) addUDP(localPort, remotePort int, peer string) error {
 	cleanup := func() {
 		tsIn.Close()
 	}
-	loOut, err := net.ListenPacket("udp4", fmt.Sprintf("127.0.0.1:%d", remotePort))
+	// A single loopback socket owns the peer's advertised candidate port. It
+	// both receives this node's outbound MiniRTC datagrams and sends incoming
+	// tailnet datagrams to the local MiniRTC socket. Reusing the socket keeps
+	// the source port equal to the advertised candidate port; using a fresh
+	// ephemeral socket here makes ICE learn a peer-reflexive port that points
+	// at this machine instead of the remote peer.
+	lo, err := net.ListenUDP("udp4", &net.UDPAddr{
+		IP:   net.IPv4(127, 0, 0, 1),
+		Port: remotePort,
+	})
 	if err != nil {
 		cleanup()
 		return fmt.Errorf("listen loopback udp 127.0.0.1:%d: %w", remotePort, err)
@@ -518,24 +525,16 @@ func (a *app) addUDP(localPort, remotePort int, peer string) error {
 	tsOut, err := srv.Dial(ctx, "udp4", net.JoinHostPort(ip, strconv.Itoa(remotePort)))
 	if err != nil {
 		cleanup()
-		loOut.Close()
+		lo.Close()
 		return fmt.Errorf("dial tailnet udp %s:%d: %w", ip, remotePort, err)
-	}
-	loIn, err := net.DialUDP("udp4", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: localPort})
-	if err != nil {
-		cleanup()
-		loOut.Close()
-		tsOut.Close()
-		return fmt.Errorf("dial loopback udp 127.0.0.1:%d: %w", localPort, err)
 	}
 	s := &udpSession{
 		localPort:  localPort,
 		remotePort: remotePort,
 		peerIP:     ip,
 		tsIn:       tsIn,
-		loOut:      loOut,
+		lo:         lo,
 		tsOut:      tsOut,
-		loIn:       loIn,
 		done:       make(chan struct{}),
 	}
 	a.udpMu.Lock()
@@ -544,12 +543,13 @@ func (a *app) addUDP(localPort, remotePort int, peer string) error {
 
 	go func() {
 		buf := make([]byte, 65535)
+		target := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: localPort}
 		for {
 			n, _, err := s.tsIn.ReadFrom(buf)
 			if err != nil {
 				return
 			}
-			if _, err := s.loIn.Write(buf[:n]); err != nil {
+			if _, err := s.lo.WriteToUDP(buf[:n], target); err != nil {
 				return
 			}
 		}
@@ -557,11 +557,11 @@ func (a *app) addUDP(localPort, remotePort int, peer string) error {
 	go func() {
 		buf := make([]byte, 65535)
 		for {
-			n, from, err := s.loOut.ReadFrom(buf)
+			n, from, err := s.lo.ReadFromUDP(buf)
 			if err != nil {
 				return
 			}
-			if udp, ok := from.(*net.UDPAddr); ok && !udp.IP.IsLoopback() {
+			if !from.IP.IsLoopback() || from.Port != localPort {
 				continue
 			}
 			if _, err := s.tsOut.Write(buf[:n]); err != nil {
@@ -577,7 +577,7 @@ func (a *app) addUDP(localPort, remotePort int, peer string) error {
 			}
 		}
 	}()
-	log.Printf("tailnet udp relay %s:%d <-> 127.0.0.1:%d (peer %s:%d)", ip4, localPort, localPort, ip, remotePort)
+	log.Printf("tailnet udp relay %s:%d <-> 127.0.0.1:%d (peer %s:%d)", ip4, localPort, remotePort, ip, remotePort)
 	return nil
 }
 
