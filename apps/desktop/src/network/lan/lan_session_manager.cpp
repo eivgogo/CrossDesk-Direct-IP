@@ -907,13 +907,19 @@ void SessionManager::Tick() {
   for (auto& event : transport_.Poll()) {
     auto it = sessions_.find(event.channel->id);
     if (it == sessions_.end()) {
-      const auto listener = std::find_if(
-          listeners_.begin(), listeners_.end(), [&](const auto& entry) {
-            return entry.second.id == event.channel->listener;
-          });
+      // Tailnet connections arrive on the helper-backed loopback listener,
+      // which is tracked separately from the LAN listeners_.
+      const bool known_lan_listener =
+          !event.channel->tailnet &&
+          std::any_of(listeners_.begin(), listeners_.end(),
+                      [&](const auto& entry) {
+                        return entry.second.id == event.channel->listener;
+                      });
+      const bool known_tailnet_listener =
+          event.channel->tailnet && tailnet_listener_.id &&
+          event.channel->listener == tailnet_listener_.id;
       if (event.kind != Transport::Event::Open || !event.channel->incoming ||
-          stopping_ || listener == listeners_.end() ||
-          event.channel->listener != listener->second.id) {
+          stopping_ || (!known_lan_listener && !known_tailnet_listener)) {
         transport_.Close(event.channel);
         continue;
       }
