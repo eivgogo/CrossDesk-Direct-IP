@@ -30,6 +30,7 @@ namespace crossdesk::unlock { struct HostExchange; }
 #include "features/settings/settings_manager.h"
 #include "features/settings/remote_resolution_store.h"
 #include "network/lan/lan_session_manager.h"
+#include "network/tailscale/tailscale_bridge.h"
 #include "privacy_controller.h"
 #include "runtime/gui_state.h"
 #include "runtime/disconnect_lock_policy.h"
@@ -72,6 +73,8 @@ class GuiRuntime : protected gui_detail::GuiState {
   std::filesystem::path LanDirectory() const;
   void InitializeLan();
   void ApplyLanSettings();
+  void ApplyTailscaleSettings();
+  void TickTailscale();
   bool LanAvailable() const;
   void TickLan();
   void BeginShutdown();
@@ -87,6 +90,8 @@ class GuiRuntime : protected gui_detail::GuiState {
                          const char* label);
   std::shared_ptr<PeerEventHandler> ControllerEvents(const std::string& id);
   std::vector<std::string> ConnectedControllers(uint64_t* newest_epoch = nullptr);
+  // Declared before lan_ so the router outlives the LAN session manager.
+  std::unique_ptr<TailscaleBridge> tailscale_;
   std::unique_ptr<lan::SessionManager> lan_;
   std::string lan_error_, lan_expected_key_;
   bool lan_saved_password_ = false;

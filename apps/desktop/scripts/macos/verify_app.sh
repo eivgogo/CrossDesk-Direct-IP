@@ -93,6 +93,12 @@ while IFS= read -r dependency; do
     esac
 done < <(otool -L "$UPDATER" | tail -n +2 | awk '{ print $1 }')
 
+TAILSCALE_HELPER="$APP_BUNDLE/Contents/MacOS/crossdesk-tailscaled"
+if [[ ! -x "$TAILSCALE_HELPER" ]] || ! lipo "$TAILSCALE_HELPER" -verify_arch "$EXPECTED_ARCH" >/dev/null 2>&1; then
+    echo "Missing crossdesk-tailscaled or incorrect helper architecture" >&2
+    exit 1
+fi
+
 SLINT_LIBRARY="$(find "$FRAMEWORKS_DIR" -maxdepth 1 -type f -name 'libslint_cpp*.dylib' -print -quit 2>/dev/null || true)"
 if [[ -z "$SLINT_LIBRARY" ]]; then
     echo "The packaged app does not contain libslint_cpp.dylib" >&2

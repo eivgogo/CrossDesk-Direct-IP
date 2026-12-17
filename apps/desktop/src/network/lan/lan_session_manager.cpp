@@ -1,5 +1,7 @@
 #include "lan_session_manager.h"
 
+#include "network/tailscale/tailscale_bridge.h"
+
 #include <openssl/crypto.h>
 
 #include <algorithm>
@@ -10,6 +12,25 @@
 #endif
 
 namespace crossdesk::lan {
+
+namespace {
+// Deterministic virtual UDP ports for a tailnet session. Both ends derive the
+// same pair from the session id; the controller uses the even port and the
+// host the odd one. The range avoids the usual OS ephemeral ranges.
+std::pair<unsigned, unsigned> TailnetUdpPorts(const std::string& session_id,
+                                              bool offerer) {
+  uint64_t hash = 1469598103934665603ull;
+  for (unsigned char c : session_id) {
+    hash ^= c;
+    hash *= 1099511628211ull;
+  }
+  constexpr unsigned kBase = 20000;
+  constexpr unsigned kSlots = 2998;
+  const unsigned base = kBase + static_cast<unsigned>(hash % kSlots) * 2;
+  return offerer ? std::make_pair(base, base + 1)
+                 : std::make_pair(base + 1, base);
+}
+}  // namespace
 namespace {
 using Clock = std::chrono::steady_clock;
 using Json = nlohmann::json;
@@ -96,8 +117,10 @@ void Session::Status(MiniRtcConnectionStatus status) {
            status == MiniRtcConnectionStatus::MiniRtcConnectionDisconnected)
     failed = true;
 }
-SessionManager::SessionManager(std::filesystem::path path, Hooks hooks)
-    : identity_(std::move(path)), hooks_(std::move(hooks)) {
+SessionManager::SessionManager(std::filesystem::path path, Hooks hooks,
+                               TailnetRouter* tailnet)
+    : identity_(std::move(path)), hooks_(std::move(hooks)),
+      tailnet_(tailnet), transport_(tailnet) {
   identity_.Load();
   access_password_ = identity_.ReadPassword();
 #ifdef _WIN32
@@ -119,8 +142,10 @@ SessionManager::SessionManager(std::filesystem::path path, Hooks hooks)
     }
   }
 }
-SessionManager::SessionManager(MiniRtcPeerPtr* controller_peer, Hooks hooks)
-    : controller_peer_(controller_peer), identity_(std::filesystem::path{}), hooks_(std::move(hooks)) {
+SessionManager::SessionManager(MiniRtcPeerPtr* controller_peer, Hooks hooks,
+                               TailnetRouter* tailnet)
+    : controller_peer_(controller_peer), identity_(std::filesystem::path{}),
+      hooks_(std::move(hooks)), tailnet_(tailnet), transport_(tailnet) {
   if (!controller_peer_) throw std::invalid_argument("Missing LAN controller peer");
   hooks_.prepare = [controller_peer](const SessionPtr&) {
     return [controller_peer] { return Prepared{controller_peer, {}, {}}; };
@@ -367,6 +392,49 @@ void SessionManager::RefreshListeners() {
     }
   }
 }
+void SessionManager::RefreshTailnetListener() {
+  const bool want = tailnet_ && tailnet_->active() && accepting_ && !stopping_ &&
+                    Identity::CurrentVerifier(identity_.verifier());
+  if (!want) {
+    if (tailnet_listener_.id) {
+      if (tailnet_) tailnet_->StopTcpListener();
+      transport_.StopAccept(tailnet_listener_.id);
+      tailnet_listener_ = {};
+    }
+    return;
+  }
+  unsigned public_port = 0;
+  if (auto it = listeners_.find(kAllInterfaces); it != listeners_.end())
+    public_port = it->second.port;
+  else
+    public_port = identity_.PortFor(kAllInterfaces);
+  if (!public_port) return;
+  if (!tailnet_listener_.id) {
+    try {
+      auto listener = transport_.Listen(identity_, "127.0.0.1", 0, true);
+      tailnet_listener_.id = listener.id;
+      tailnet_listener_.local_port = listener.port;
+    } catch (const std::exception& e) {
+      tailnet_listener_.error = e.what();
+      return;
+    }
+  }
+  if (tailnet_listener_.public_port != public_port) {
+    const auto now = Clock::now();
+    if (now < tailnet_attempt_) return;
+    tailnet_attempt_ = now + std::chrono::seconds(2);
+    std::string error;
+    if (!tailnet_->StartTcpListener(public_port, tailnet_listener_.local_port,
+                                    error)) {
+      tailnet_listener_.error = error;
+      tailnet_listener_.public_port = 0;
+      return;
+    }
+    tailnet_listener_.public_port = public_port;
+    tailnet_listener_.error.clear();
+  }
+}
+
 std::string SessionManager::TakeNewPassword() {
   return std::exchange(new_password_, {});
 }
@@ -390,9 +458,18 @@ SessionManager::SessionPtr SessionManager::Connect(
     Wipe(password);
     throw std::runtime_error("AuthenticationRateLimited");
   }
+  if (!tailnet_ || !tailnet_->active()) {
+    if (IsTailscaleAddressLiteral(target.host)) {
+      Wipe(password);
+      throw std::runtime_error("TailscaleNotRunning");
+    }
+  }
+  const bool use_tailnet =
+      tailnet_ && tailnet_->active() && tailnet_->IsTailnetHost(target.host);
   auto s = std::make_shared<Session>();
   s->target = Target{target.host, {}, target.port};
-  s->channel = transport_.Connect(target, expected_key);
+  s->channel = use_tailnet ? transport_.ConnectTailnet(target, expected_key)
+                           : transport_.Connect(target, expected_key);
   s->password = std::move(password);
   s->epoch = epoch_;
   s->key = "lan/" + RandomHex(16);
@@ -460,9 +537,34 @@ void SessionManager::Prepare(const SessionPtr& s) {
     s->local_id = identity_.id();
     s->remote_id = RandomHex(16);
   }
+  // Tailnet media runs over a loopback UDP relay owned by the embedded
+  // Tailscale helper: MiniRTC binds 127.0.0.1 on a deterministic port and the
+  // helper carries the datagrams through tsnet (NAT traversal / DERP).
+  std::string direct_local = s->channel->local_address;
+  std::string direct_remote = s->channel->remote_address;
+  const bool loopback_relay = s->channel->tailnet;
+  unsigned local_udp_port = 0;
+  if (loopback_relay) {
+    const auto ports = TailnetUdpPorts(s->session_id, !s->incoming);
+    std::string relay_error;
+    if (!tailnet_ ||
+        !tailnet_->AddUdpSession(ports.first, ports.second,
+                                 s->channel->remote_address, relay_error)) {
+      if (hooks_.diagnostic)
+        hooks_.diagnostic("tailscale udp relay: " + relay_error);
+      Fail(s, "TailscaleMediaUnavailable");
+      return;
+    }
+    s->tailnet_udp_port = ports.first;
+    local_udp_port = ports.first;
+    direct_local = "127.0.0.1";
+    direct_remote = "127.0.0.1";
+  }
   auto work = hooks_.prepare(s);
   prepare_jobs_.push_back(
-      {s, std::async(std::launch::async, [s, work = std::move(work)] {
+      {s, std::async(std::launch::async,
+                     [s, work = std::move(work), direct_local, direct_remote,
+                      loopback_relay, local_udp_port] {
          if (s->closing) return Prepared{};
          Prepared prepared = work();
          if (!prepared.peer || s->closing) return prepared;
@@ -472,9 +574,11 @@ void SessionManager::Prepare(const SessionPtr& s) {
          options.local_id = s->local_id.c_str();
          options.remote_id = s->remote_id.c_str();
          options.session_id = s->session_id.c_str();
-         options.local_address = s->channel->local_address.c_str();
-         options.remote_address = s->channel->remote_address.c_str();
+         options.local_address = direct_local.c_str();
+         options.remote_address = direct_remote.c_str();
          options.offerer = !s->incoming;
+         options.local_udp_port = local_udp_port;
+         options.loopback_relay = loopback_relay;
          options.send_signal = Session::SendSignal;
          options.on_error = Session::Error;
          options.context = s.get();
@@ -625,6 +729,10 @@ void SessionManager::Message(const SessionPtr& s, const std::string& text) {
     Fail(s, "InvalidSignal");
 }
 void SessionManager::Dispose(const SessionPtr& s) {
+  if (s->tailnet_udp_port) {
+    if (tailnet_) tailnet_->RemoveUdpSession(s->tailnet_udp_port);
+    s->tailnet_udp_port = 0;
+  }
   if (!s->peer) return;
   auto* peer = std::exchange(s->peer, nullptr);
   if (controller_peer_) return;
@@ -640,6 +748,10 @@ void SessionManager::Dispose(const SessionPtr& s) {
 void SessionManager::Close(const SessionPtr& s, const std::string& error) {
   if (!s || s->closing.exchange(true)) return;
   s->authorized = false;
+  if (s->tailnet_udp_port) {
+    if (tailnet_) tailnet_->RemoveUdpSession(s->tailnet_udp_port);
+    s->tailnet_udp_port = 0;
+  }
   if (error.empty() && !s->session_id.empty() &&
       s->phase >= Session::AwaitOffer)
     transport_.Send(s->channel, Json{{"version", 2},
@@ -658,6 +770,11 @@ void SessionManager::Close(const SessionPtr& s, const std::string& error) {
 void SessionManager::Stop() {
   if (stopping_) return;
   stopping_ = true;
+  if (tailnet_listener_.id) {
+    if (tailnet_) tailnet_->StopTcpListener();
+    transport_.StopAccept(tailnet_listener_.id);
+    tailnet_listener_ = {};
+  }
   for (const auto& [_, listener] : listeners_) transport_.StopAccept(listener.id);
   listeners_.clear();
   listener_errors_.clear();
@@ -899,6 +1016,7 @@ void SessionManager::Tick() {
       hooks_.connected(s);
     }
   }
+  if (!controller_peer_) RefreshTailnetListener();
   if (!stopping_ && now - interface_check_ >= std::chrono::seconds(2)) {
     interface_check_ = now;
     const auto local_interfaces = LocalIpInterfaces();
@@ -907,7 +1025,7 @@ void SessionManager::Tick() {
       RefreshListeners();
     }
     for (auto& [_, s] : sessions_)
-      if (s->phase != Session::Connecting &&
+      if (!s->channel->tailnet && s->phase != Session::Connecting &&
           !s->channel->local_address.empty() &&
           std::none_of(local_interfaces.begin(), local_interfaces.end(),
                        [&address = s->channel->local_address](const auto& i) {

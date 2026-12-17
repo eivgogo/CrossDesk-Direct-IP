@@ -135,6 +135,21 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Install Go for the embedded Tailscale helper
+        shell: bash
+        run: |
+          if ! command -v go >/dev/null 2>&1; then
+            case "${{ matrix.arch }}" in
+              amd64) goarch=amd64 ;;
+              arm64) goarch=arm64 ;;
+            esac
+            curl -fsSL "https://go.dev/dl/go1.25.6.linux-${goarch}.tar.gz" -o /tmp/go.tar.gz
+            tar -C /usr/local -xzf /tmp/go.tar.gz
+            echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          fi
+          export PATH="$PATH:/usr/local/go/bin"
+          go version
+
       - name: Ensure minimum Xmake version
         uses: ./.github/actions/ensure-xmake
         with:
@@ -310,6 +325,11 @@ jobs:
 
       - name: Update xmake repositories
         run: xmake repo -u
+
+      - name: Set up Go for the embedded Tailscale helper
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
 
       - name: Build CrossDesk
         run: |
@@ -494,6 +514,11 @@ jobs:
           echo "CUDA_PATH=$cudaPath" >> $env:GITHUB_ENV
           Write-Host "Resolved CUDA_PATH = $cudaPath"
           Pop-Location
+
+      - name: Set up Go for the embedded Tailscale helper
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
 
       - name: Build and package Windows installer
         shell: pwsh

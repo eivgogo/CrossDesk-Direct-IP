@@ -1,4 +1,5 @@
 #include "config_center.h"
+#include "common/private_file.h"
 
 #include <algorithm>
 #include <charconv>
@@ -237,6 +238,37 @@ int ConfigCenter::Load(LoadMode mode) {
   enable_autostart_ =
       ini_->GetBoolValue(section_, "enable_autostart", enable_autostart_);
   enable_daemon_ = ini_->GetBoolValue(section_, "enable_daemon", enable_daemon_);
+  tailscale_enabled_.store(
+      ini_->GetBoolValue(section_, "tailscale_enabled", false));
+  {
+    std::lock_guard<std::mutex> lock(tailscale_mutex_);
+    tailscale_hostname_ = ini_->GetValue(section_, "tailscale_hostname", "");
+    tailscale_control_url_ =
+        ini_->GetValue(section_, "tailscale_control_url", "");
+    // Auth keys are credentials: keep them in a user-only private file rather
+    // than config.ini. Migrate a legacy inline value if present.
+    std::string auth_key;
+    try {
+      const auto directory =
+          std::filesystem::path(config_path_).parent_path() / "tailscale";
+      const auto key_path = directory / "authkey";
+      if (std::filesystem::exists(key_path))
+        auth_key = private_file::Read(key_path);
+      if (auth_key.empty()) {
+        const char* legacy = ini_->GetValue(section_, "tailscale_auth_key", "");
+        if (legacy && *legacy) {
+          auth_key = legacy;
+          private_file::EnsureDirectory(directory);
+          private_file::Write(key_path, auth_key);
+          ini_->Delete(section_, "tailscale_auth_key");
+          persist_config_migration = true;
+        }
+      }
+    } catch (const std::exception& error) {
+      LOG_WARN("Cannot read Tailscale auth key: {}", error.what());
+    }
+    tailscale_auth_key_ = auth_key;
+  }
   enable_privacy_screen_.store(
       ini_->GetBoolValue(section_, "enable_privacy_screen", false));
   privacy_local_unlock_allowed_.store(
@@ -425,6 +457,14 @@ int ConfigCenter::Save() {
 
   ini_->SetValue(section_, "file_transfer_save_path",
                 file_transfer_save_path_.c_str());
+  {
+    std::lock_guard<std::mutex> lock(tailscale_mutex_);
+    ini_->SetBoolValue(section_, "tailscale_enabled", tailscale_enabled_.load());
+    ini_->SetValue(section_, "tailscale_hostname", tailscale_hostname_.c_str());
+    ini_->Delete(section_, "tailscale_auth_key");
+    ini_->SetValue(section_, "tailscale_control_url",
+                  tailscale_control_url_.c_str());
+  }
 
   SI_Error rc = CommitIni();
   if (rc < 0) {
@@ -1063,5 +1103,79 @@ int ConfigCenter::SetFileTransferSavePath(const std::string& path) {
 std::string ConfigCenter::GetFileTransferSavePath() const {
   std::lock_guard<std::mutex> lock(file_path_mutex_);
   return file_transfer_save_path_;
+}
+
+int ConfigCenter::SetTailscaleEnabled(bool enabled) {
+  if (StoreValues({{"tailscale_enabled", enabled ? "true" : "false"}}) != 0)
+    return -1;
+  tailscale_enabled_.store(enabled);
+  return 0;
+}
+
+int ConfigCenter::SetTailscaleHostname(const std::string& hostname) {
+  std::string value = hostname;
+  while (!value.empty() && (value.back() == ' ' || value.back() == '\t' ||
+                            value.back() == '\r' || value.back() == '\n'))
+    value.pop_back();
+  size_t start = 0;
+  while (start < value.size() &&
+         (value[start] == ' ' || value[start] == '\t' || value[start] == '\r' ||
+          value[start] == '\n'))
+    ++start;
+  value.erase(0, start);
+  if (value.size() > 63) return -1;
+  if (StoreValues({{"tailscale_hostname", value}}) != 0) return -1;
+  std::lock_guard<std::mutex> lock(tailscale_mutex_);
+  tailscale_hostname_ = value;
+  return 0;
+}
+
+int ConfigCenter::SetTailscaleAuthKey(const std::string& auth_key) {
+  std::string value = auth_key;
+  while (!value.empty() && (value.back() == ' ' || value.back() == '\t' ||
+                            value.back() == '\r' || value.back() == '\n'))
+    value.pop_back();
+  size_t start = 0;
+  while (start < value.size() &&
+         (value[start] == ' ' || value[start] == '\t' || value[start] == '\r' ||
+          value[start] == '\n'))
+    ++start;
+  value.erase(0, start);
+  if (value.size() > 256) return -1;
+  try {
+    const auto directory =
+        std::filesystem::path(config_path_).parent_path() / "tailscale";
+    private_file::EnsureDirectory(directory);
+    private_file::Write(directory / "authkey", value);
+  } catch (const std::exception& error) {
+    LOG_WARN("Cannot save Tailscale auth key: {}", error.what());
+    return -1;
+  }
+  std::lock_guard<std::mutex> lock(tailscale_mutex_);
+  tailscale_auth_key_ = value;
+  return 0;
+}
+
+int ConfigCenter::SetTailscaleControlUrl(const std::string& control_url) {
+  if (control_url.size() > 512) return -1;
+  if (StoreValues({{"tailscale_control_url", control_url}}) != 0) return -1;
+  std::lock_guard<std::mutex> lock(tailscale_mutex_);
+  tailscale_control_url_ = control_url;
+  return 0;
+}
+
+std::string ConfigCenter::GetTailscaleHostname() const {
+  std::lock_guard<std::mutex> lock(tailscale_mutex_);
+  return tailscale_hostname_;
+}
+
+std::string ConfigCenter::GetTailscaleAuthKey() const {
+  std::lock_guard<std::mutex> lock(tailscale_mutex_);
+  return tailscale_auth_key_;
+}
+
+std::string ConfigCenter::GetTailscaleControlUrl() const {
+  std::lock_guard<std::mutex> lock(tailscale_mutex_);
+  return tailscale_control_url_;
 }
 }  // namespace crossdesk

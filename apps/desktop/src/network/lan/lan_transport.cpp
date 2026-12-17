@@ -69,8 +69,14 @@ struct NameLookup {
 };
 constexpr const char* kPath = "/crossdesk/lan/v2";
 constexpr const char* kProtocol = "crossdesk.lan.v2";
-void ValidateListener(const std::string& address, unsigned port) {
+void ValidateListener(const std::string& address, unsigned port,
+                      bool loopback_tunnel = false) {
   if (port > 65535) throw std::runtime_error("Invalid LAN port");
+  if (loopback_tunnel) {
+    if (address != "127.0.0.1")
+      throw std::runtime_error("Invalid LAN tunnel listener");
+    return;
+  }
   if (address == kAllInterfaces) return;
   const auto interfaces = LocalIpInterfaces();
   if (!IsIpAddress(address) ||
@@ -222,6 +228,9 @@ struct Transport::Channel::State {
   ChannelPtr logical;
   std::string candidate_address;
   bool selected = false;
+  // Tailnet channels carry the real tailnet endpoints while their socket is a
+  // loopback connection to the embedded Tailscale helper.
+  std::string tailnet_local, tailnet_remote;
 };
 struct Transport::Impl {
   asio::io_context io;
@@ -233,6 +242,7 @@ struct Transport::Impl {
   std::atomic<uint64_t> next_id{1};
   std::map<uint64_t, std::shared_ptr<Server>> servers;
   std::map<uint64_t, std::shared_ptr<Client>> clients;
+  TailnetRouter* tailnet = nullptr;
   std::map<Hdl, ChannelPtr, std::owner_less<Hdl>> channels;
   static constexpr unsigned kMaxCandidates = 16;
   struct Dial {
@@ -395,7 +405,7 @@ struct Transport::Impl {
             // it does not authenticate this certificate's device identity.
             const bool valid = X509_STORE_CTX_get_error_depth(store) == 0 &&
                                VerifyLanCertificate(certificate);
-            if (valid && c->state->logical) {
+            if (valid && (c->state->logical || c->tailnet)) {
               c->peer_fingerprint = CertificateFingerprint(certificate);
               if (c->peer_fingerprint.empty()) {
                 c->state->error = "FingerprintMissing";
@@ -700,17 +710,37 @@ struct Transport::Impl {
         Abort(c);
         return;
       }
-      c->local_address = SocketAddress(local.address());
-      c->remote_address = SocketAddress(remote.address());
-      const auto interfaces = LocalIpInterfaces();
-      if (MiniRtcIsDirectAddressPair(c->local_address.data(), c->local_address.size(),
-                                    c->remote_address.data(), c->remote_address.size()) != 1 ||
-          std::none_of(
-              interfaces.begin(), interfaces.end(),
-              [&](const auto& i) { return i.address == c->local_address; })) {
-        c->state->error = "UnsupportedNetworkPath";
-        Abort(c);
-        return;
+      if (c->tailnet) {
+        // The socket is a loopback hop to crossdesk-tailscaled. The actual
+        // endpoints are the node's tailnet IP and the peer's tailnet IP.
+        if (!c->state->tailnet_remote.empty()) {
+          c->local_address = c->state->tailnet_local;
+          c->remote_address = c->state->tailnet_remote;
+        } else {
+          c->local_address = tailnet ? tailnet->local_ip() : "";
+          c->remote_address = tailnet
+                                  ? tailnet->LookupIncomingPeer(
+                                        static_cast<unsigned>(remote.port()))
+                                  : "";
+        }
+        if (c->local_address.empty() || c->remote_address.empty()) {
+          c->state->error = "TailscalePeerUnknown";
+          Abort(c);
+          return;
+        }
+      } else {
+        c->local_address = SocketAddress(local.address());
+        c->remote_address = SocketAddress(remote.address());
+        const auto interfaces = LocalIpInterfaces();
+        if (MiniRtcIsDirectAddressPair(c->local_address.data(), c->local_address.size(),
+                                      c->remote_address.data(), c->remote_address.size()) != 1 ||
+            std::none_of(
+                interfaces.begin(), interfaces.end(),
+                [&](const auto& i) { return i.address == c->local_address; })) {
+          c->state->error = "UnsupportedNetworkPath";
+          Abort(c);
+          return;
+        }
       }
       const auto protocol =
           c->incoming
@@ -721,7 +751,7 @@ struct Transport::Impl {
         Abort(c);
         return;
       }
-      if (c->state->logical &&
+      if (!c->tailnet && c->state->logical &&
           c->remote_address != c->state->candidate_address) {
         c->state->error = "UnsupportedNetworkPath";
         Abort(c);
@@ -829,18 +859,20 @@ struct Transport::Impl {
     });
   }
 };
-Transport::Transport() : impl_(std::make_unique<Impl>()) {}
+Transport::Transport(TailnetRouter* tailnet) : impl_(std::make_unique<Impl>()) {
+  impl_->tailnet = tailnet;
+}
 Transport::~Transport() { Shutdown(); }
 Transport::Listener Transport::Listen(const Identity& identity,
                                       const std::string& address,
-                                      unsigned port) {
-  ValidateListener(address, port);
+                                      unsigned port, bool loopback_tunnel) {
+  ValidateListener(address, port, loopback_tunnel);
   auto context = TlsContext();
   context->use_certificate_chain_file(identity.certificate().string());
   context->use_private_key_file(identity.private_key().string(), Context::pem);
   auto promise = std::make_shared<std::promise<Listener>>();
   auto future = promise->get_future();
-  asio::post(impl_->io, [this, address, port, context, promise] {
+  asio::post(impl_->io, [this, address, port, context, promise, loopback_tunnel] {
     try {
       const auto binding = address == kAllInterfaces && !SupportsDualStack()
                                ? std::string("0.0.0.0")
@@ -851,7 +883,7 @@ Transport::Listener Transport::Listen(const Identity& identity,
       const uint64_t id = impl_->next_id++;
       server->set_tls_init_handler([context](Hdl) { return context; });
       server->set_tcp_pre_init_handler(
-          [this, endpoint = server.get(), id](Hdl hdl) {
+          [this, endpoint = server.get(), id, loopback_tunnel](Hdl hdl) {
             Error error;
             auto connection = endpoint->get_con_from_hdl(hdl, error);
             if (error) return;
@@ -865,6 +897,7 @@ Transport::Listener Transport::Listen(const Identity& identity,
             c->id = impl_->next_id++;
             c->listener = id;
             c->incoming = true;
+            c->tailnet = loopback_tunnel;
             c->state = std::make_shared<Channel::State>();
             ++impl_->preauth;
             impl_->Attach(endpoint, hdl, c);
@@ -946,6 +979,37 @@ Transport::ChannelPtr Transport::Connect(const DialEndpoint& target,
       impl_->Resolve(c, target, expected_key);
     else
       impl_->OpenClient(c, target.host, target.port, {});
+  });
+  return c;
+}
+Transport::ChannelPtr Transport::ConnectTailnet(const DialEndpoint& target,
+                                                const std::string& expected_key) {
+  auto c = std::make_shared<Channel>();
+  c->id = impl_->next_id++;
+  c->tailnet = true;
+  c->state = std::make_shared<Channel::State>();
+  asio::post(impl_->io, [this, c, target, expected_key] {
+    if (impl_->stopping || c->state->closing || impl_->channels.size() >= 24 ||
+        impl_->dials.size() >= 24 || impl_->AdmissionBlocked()) {
+      c->state->error = "Busy";
+      impl_->Finish(c);
+      return;
+    }
+    if (!impl_->tailnet) {
+      c->state->error = "TailscaleNotRunning";
+      impl_->Finish(c);
+      return;
+    }
+    TailnetRouter::TcpForward forward;
+    std::string error;
+    if (!impl_->tailnet->OpenTcpForward(target.host, target.port, forward, error)) {
+      c->state->error = error.empty() ? "TailscaleDialFailed" : error;
+      impl_->Finish(c);
+      return;
+    }
+    c->state->tailnet_local = forward.local;
+    c->state->tailnet_remote = forward.peer;
+    impl_->OpenClient(c, "127.0.0.1", forward.port, expected_key);
   });
   return c;
 }

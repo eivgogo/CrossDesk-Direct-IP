@@ -179,6 +179,11 @@ export global UiStrings {
     in-out property <string> autostart: "Start with system";
     in-out property <string> daemon: "Run in background";
     in-out property <string> save-remote-previews: "Save remote screen previews";
+    in-out property <string> tailscale-settings: "Embedded Tailscale network";
+    in-out property <string> tailscale-enable: "Enable Tailscale (tsnet userspace)";
+    in-out property <string> tailscale-hostname: "Tailscale hostname";
+    in-out property <string> tailscale-auth-key: "Tailscale auth key";
+    in-out property <string> tailscale-hint: "No Tailscale install or TUN adapter is needed. Both devices must join the same tailnet; connect using the other side's tailnet address.";
     in-out property <string> unknown-platform: "Unknown platform";
     in-out property <string> privacy-local-unlock: "Allow privacy screen unlock while controlled";
     in-out property <string> auto-virtual-display: "Create a virtual display when no monitor is connected";
@@ -614,6 +619,12 @@ export component MainWindow inherits Window {
     private property <bool> ip-only-saved: root.network-mode-saved == 1;
     in property <bool> can-change-ip-only;
     in property <string> ip-only-status;
+    in-out property <bool> tailscale-enabled: false;
+    in-out property <string> tailscale-hostname: "";
+    in-out property <string> tailscale-auth-key: "";
+    in property <string> tailscale-status: "";
+    in property <string> tailscale-address: "";
+    in property <string> tailscale-default-hostname: "";
     changed id-connections-blocked => {
         if root.id-connections-blocked {
             root.confirm-registration = false;
@@ -3624,6 +3635,66 @@ export component MainWindow inherits Window {
                                 checked <=> root.lan-listen-all-draft;
                                 divider: false;
                             }
+                        }
+                        SettingsGroup {
+                            title: UiStrings.tailscale-settings;
+                            // Rows are 36px each: toggle 36 + two 62px field blocks
+                            // (+ optional 44px status block). Keep the group tall
+                            // enough so its children never overflow into the hint.
+                            rows: root.tailscale-enabled ? (root.tailscale-status != "" ? 6 : 5) : 1;
+                            SettingsToggleRow {
+                                label: UiStrings.tailscale-enable;
+                                checked <=> root.tailscale-enabled;
+                                divider: root.tailscale-enabled;
+                            }
+                            if root.tailscale-enabled: Rectangle {
+                                height: 62px; width: parent.width;
+                                Text {
+                                    x: 12px; y: 4px; width: parent.width - 24px; height: 18px;
+                                    text: UiStrings.tailscale-hostname; font-size: 12px; color: #34445a;
+                                    vertical-alignment: center; overflow: elide;
+                                }
+                                RoundedLineEdit {
+                                    x: 12px; y: 26px; width: parent.width - 24px; height: 30px;
+                                    text <=> root.tailscale-hostname;
+                                    placeholder-text: root.tailscale-default-hostname;
+                                }
+                                SurfaceSeparator {
+                                    x: 12px; y: parent.height - 1px; width: parent.width - 24px; height: 1px;
+                                    outline-color: UiSurface.separator;
+                                }
+                            }
+                            if root.tailscale-enabled: Rectangle {
+                                height: 62px; width: parent.width;
+                                Text {
+                                    x: 12px; y: 4px; width: parent.width - 24px; height: 18px;
+                                    text: UiStrings.tailscale-auth-key; font-size: 12px; color: #34445a;
+                                    vertical-alignment: center; overflow: elide;
+                                }
+                                RoundedLineEdit {
+                                    x: 12px; y: 26px; width: parent.width - 24px; height: 30px;
+                                    text <=> root.tailscale-auth-key;
+                                    placeholder-text: "tskey-...";
+                                    input-type: InputType.password;
+                                }
+                            }
+                            if root.tailscale-enabled && root.tailscale-status != "": Rectangle {
+                                height: 44px; width: parent.width;
+                                Text {
+                                    x: 12px; y: 4px; width: parent.width - 86px; height: 36px;
+                                    text: root.tailscale-status; font-size: 11px; color: WorkbenchStyle.muted;
+                                    vertical-alignment: center; wrap: word-wrap; overflow: elide;
+                                }
+                                if root.tailscale-address != "": CopyButton {
+                                    x: parent.width - self.width - 8px; y: 6px; height: 28px;
+                                    feedback: CopyFeedback.idle;
+                                    clicked => { root.lan-copy-text(root.tailscale-address); }
+                                }
+                            }
+                        }
+                        if root.tailscale-enabled: Text {
+                            text: UiStrings.tailscale-hint;
+                            wrap: word-wrap; font-size: 11px; color: WorkbenchStyle.muted;
                         }
                         SettingsGroup {
                             title: GalleryStrings.texts[120];

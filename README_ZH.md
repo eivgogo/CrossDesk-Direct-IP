@@ -50,6 +50,7 @@ CrossDesk Direct IP 是 [CrossDesk](https://github.com/kunkundi/crossdesk) 的�
 
 - **跨平台远控：** Windows、macOS、Linux 桌面互控，原生 iOS / Android / 鸿蒙移动端可作为控制端；鸿蒙 PC 与移动端处于开发阶段。
 - **局域网 IP 直连：** 桌面客户端和 Android、iOS、鸿蒙移动端可通过 IP、端口和六位密码连接电脑，无需云端信令服务；支持独立端口、记住密码和近期设备。
+- **内嵌 Tailscale（可选）：** 桌面端可在设置中启用自带的 tsnet 用户态节点，填写主机名和 auth-key 即可让两台电脑加入同一 tailnet 并打洞直连；无需安装 Tailscale 客户端或创建 TUN 虚拟网卡，详见 [内嵌 Tailscale](docs/TAILSCALE.md)。
 - **终端主控：** 已移除。本分支不再支持通过设备 ID 连接。
 - **桌面墙：** 多设备实时预览、分组、放大操控、群控和批量文件分发。
 - **画面与声音：** 桌面端默认在两端支持时优先使用 H.265，否则使用 H.264。也可手动选择 H.264 或 AV1。Windows 和启用 CUDA 的 Linux x86-64 可在兼容硬件上使用 AV1 硬编和硬解，支持的 Mac 可硬解 AV1。具备 HEVC 硬解能力的原生移动端可接收 H.265。会话中可开关远端声音、切换画质和远端显示器分辨率，支持高帧率的被控端最高可选 144 FPS。

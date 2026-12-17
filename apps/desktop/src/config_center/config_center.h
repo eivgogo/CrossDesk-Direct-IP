@@ -115,6 +115,10 @@ class ConfigCenter {
   int SetPortableServicePromptSuppressed(bool suppressed);
   int SetLastPresentedRelease(const std::string& version);
   int SetFileTransferSavePath(const std::string& path);
+  int SetTailscaleEnabled(bool enabled);
+  int SetTailscaleHostname(const std::string& hostname);
+  int SetTailscaleAuthKey(const std::string& auth_key);
+  int SetTailscaleControlUrl(const std::string& control_url);
 
   // read config
 
@@ -170,6 +174,10 @@ class ConfigCenter {
   bool IsPortableServicePromptSuppressed() const;
   std::string GetLastPresentedRelease() const;
   std::string GetFileTransferSavePath() const;
+  bool IsTailscaleEnabled() const { return tailscale_enabled_.load(); }
+  std::string GetTailscaleHostname() const;
+  std::string GetTailscaleAuthKey() const;
+  std::string GetTailscaleControlUrl() const;
 
   int Load(LoadMode mode = LoadMode::RepairFile);
   int Save();
@@ -238,6 +246,11 @@ class ConfigCenter {
   bool portable_service_prompt_suppressed_ = false;
   std::string last_presented_release_;
   std::string file_transfer_save_path_ = "";
+  std::atomic<bool> tailscale_enabled_{false};
+  mutable std::mutex tailscale_mutex_;
+  std::string tailscale_hostname_;
+  std::string tailscale_auth_key_;
+  std::string tailscale_control_url_;
 };
 }  // namespace crossdesk
 #endif

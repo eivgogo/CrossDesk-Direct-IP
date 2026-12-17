@@ -723,6 +723,18 @@ inline constexpr TranslationRow kTranslationRows[] = {
   {"代理地址无效。请输入网络管理员提供的 HTTP 代理，例如 proxy.example:8080。", {"代理地址无效。请输入网络管理员提供的 HTTP 代理，例如 proxy.example:8080。", "Invalid proxy address. Enter an HTTP proxy such as proxy.example:8080.", "Недопустимый адрес. Укажите HTTP-прокси, например proxy.example:8080.", "代理位址無效。請輸入 HTTP 代理，例如 proxy.example:8080。", "プロキシのアドレスが無効です。proxy.example:8080 のように HTTP プロキシを入力してください。", "프록시 주소가 올바르지 않습니다. proxy.example:8080 같은 HTTP 프록시를 입력하세요.", "Ungültige Proxy-Adresse. Geben Sie einen HTTP-Proxy wie proxy.example:8080 ein.", "Adresse de proxy incorrecte. Saisissez un proxy HTTP, par exemple proxy.example:8080.", "Dirección de proxy no válida. Introduzca un proxy HTTP, como proxy.example:8080.", "Endereço de proxy inválido. Insira um proxy HTTP, como proxy.example:8080.", "Geçersiz proxy adresi. proxy.example:8080 gibi bir HTTP proxy girin.", "כתובת ה־Proxy אינה תקינה. יש להזין כתובת HTTP Proxy, למשל proxy.example:8080."}},
   {"仅 ID 连接", {"仅 ID 连接", "ID connections only", "Только по ID", "僅 ID 連線", "ID 接続のみ", "ID 연결만", "Nur ID-Verbindungen", "Connexion par ID uniquement", "Solo por ID", "Somente por ID", "Yalnızca kimlikle", "חיבור לפי מזהה בלבד"}},
   {"ID/IP 双模式", {"ID/IP 双模式", "ID and direct IP", "По ID и напрямую по IP", "ID/IP 雙模式", "ID と IP 直接接続", "ID 및 IP 직접 연결", "ID und Direkt-IP", "ID et IP directe", "ID e IP directa", "ID e IP direto", "Kimlik ve doğrudan IP", "מזהה ו-IP ישיר"}},
+  {"Tailscale 内嵌网络", {"Tailscale 内嵌网络", "Embedded Tailscale network", "Tailscale 內嵌網路", "Встроенная сеть Tailscale", "Tailscale 組み込みネットワーク", "Tailscale 내장 네트워크", "Eingebettetes Tailscale-Netzwerk", "Réseau Tailscale intégré", "Red Tailscale integrada", "Rede Tailscale integrada", "Gömülü Tailscale ağı", "רשת Tailscale מובנית"}},
+  {"启用 Tailscale（tsnet 用户态）", {"启用 Tailscale（tsnet 用户态）", "Enable Tailscale (tsnet userspace)", "啟用 Tailscale（tsnet 使用者模式）", "Включить Tailscale (пользовательский tsnet)", "Tailscale を有効にする（tsnet ユーザー空間）", "Tailscale 활성화(tsnet 사용자 공간)", "Tailscale aktivieren (tsnet-Benutzermodus)", "Activer Tailscale (espace utilisateur tsnet)", "Activar Tailscale (modo usuario tsnet)", "Ativar Tailscale (modo usuário tsnet)", "Tailscale'ı etkinleştir (tsnet kullanıcı alanı)", "הפעלת Tailscale (מרחב משתמש tsnet)"}},
+  {"Tailscale 主机名", {"Tailscale 主机名", "Tailscale hostname", "Tailscale 主機名稱", "Имя хоста Tailscale", "Tailscale ホスト名", "Tailscale 호스트 이름", "Tailscale-Hostname", "Nom d'hôte Tailscale", "Nombre de host Tailscale", "Nome do host Tailscale", "Tailscale ana bilgisayar adı", "שם מארח Tailscale"}},
+  {"Tailscale Auth Key", {"Tailscale Auth Key", "Tailscale auth key", "Tailscale Auth Key", "Ключ авторизации Tailscale", "Tailscale Auth Key", "Tailscale 인증 키", "Tailscale-Auth-Schlüssel", "Clé d'authentification Tailscale", "Clave de autenticación de Tailscale", "Chave de autenticação do Tailscale", "Tailscale kimlik doğrulama anahtarı", "מפתח אימות Tailscale"}},
+  {"无需安装 Tailscale 或创建 TUN 虚拟网卡；两端需加入同一 tailnet，填对方 tailnet 地址即可连接。", {"无需安装 Tailscale 或创建 TUN 虚拟网卡；两端需加入同一 tailnet，填对方 tailnet 地址即可连接。", "No Tailscale install or TUN adapter is needed. Both devices must join the same tailnet; connect using the other side's tailnet address.", "無需安裝 Tailscale 或建立 TUN 虛擬網卡；兩端需加入同一 tailnet，填對方 tailnet 位址即可連線。", "Устанавливать Tailscale и создавать виртуальный адаптер TUN не нужно. Оба устройства должны входить в одну сеть tailnet; подключение выполняется по tailnet-адресу другой стороны.", "Tailscale のインストールや TUN 仮想アダプターの作成は不要です。両端末が同じ tailnet に参加している必要があり、相手の tailnet アドレスで接続します。", "Tailscale 설치나 TUN 가상 어댑터 생성은 필요 없습니다. 두 기기가 같은 tailnet에 가입되어 있어야 하며, 상대방의 tailnet 주소로 연결합니다.", "Keine Tailscale-Installation und kein TUN-Adapter erforderlich. Beide Geräte müssen demselben Tailnet beitreten; verbinden Sie sich über die Tailnet-Adresse der Gegenseite.", "Aucune installation de Tailscale ni aucun adaptateur TUN n'est nécessaire. Les deux appareils doivent rejoindre le même tailnet ; connectez-vous à l'adresse tailnet de l'autre appareil.", "No hace falta instalar Tailscale ni crear un adaptador TUN. Ambos dispositivos deben unirse al mismo tailnet; conéctate usando la dirección tailnet del otro equipo.", "Não é necessário instalar o Tailscale nem criar um adaptador TUN. Os dois dispositivos devem entrar no mesmo tailnet; conecte-se pelo endereço tailnet do outro dispositivo.", "Tailscale yüklemeye veya TUN sanal bağdaştırıcısı oluşturmaya gerek yoktur. İki cihaz da aynı tailnet'e katılmalıdır; diğer tarafın tailnet adresiyle bağlanın.", "אין צורך בהתקנת Tailscale או ביצירת מתאם TUN וירטואלי. שני המכשירים חייבים להצטרף לאותו tailnet; התחברו באמצעות כתובת ה-tailnet של הצד השני."}},
+  {"Tailscale 未启用", {"未启用", "Disabled", "未啟用", "Отключено", "無効", "사용 안 함", "Deaktiviert", "Désactivé", "Desactivado", "Desativado", "Devre dışı", "מושבת"}},
+  {"正在加入 tailnet…", {"正在加入 tailnet…", "Joining tailnet…", "正在加入 tailnet…", "Подключение к tailnet…", "tailnet に参加中…", "tailnet 가입 중…", "Beitritt zum Tailnet…", "Connexion au tailnet…", "Uniéndose a tailnet…", "Entrando no tailnet…", "Tailnet'e katılınıyor…", "מצטרף ל-tailnet…"}},
+  {"已加入 tailnet", {"已加入 tailnet", "Connected to tailnet", "已加入 tailnet", "Подключено к tailnet", "tailnet に接続済み", "tailnet에 연결됨", "Mit Tailnet verbunden", "Connecté au tailnet", "Conectado a tailnet", "Conectado ao tailnet", "Tailnet'e bağlandı", "מחובר ל-tailnet"}},
+  {"Tailscale 错误", {"Tailscale 错误", "Tailscale error", "Tailscale 錯誤", "Ошибка Tailscale", "Tailscale エラー", "Tailscale 오류", "Tailscale-Fehler", "Erreur Tailscale", "Error de Tailscale", "Erro do Tailscale", "Tailscale hatası", "שגיאת Tailscale"}},
+  {"Tailscale 未就绪", {"Tailscale 未就绪", "Tailscale not ready", "Tailscale 尚未就緒", "Tailscale не готов", "Tailscale の準備ができていません", "Tailscale 준비 안 됨", "Tailscale ist nicht bereit", "Tailscale n'est pas prêt", "Tailscale no está listo", "Tailscale não está pronto", "Tailscale hazır değil", "Tailscale אינו מוכן"}},
+  {"Tailscale 媒体通道不可用", {"Tailscale 媒体通道不可用", "Tailscale media channel unavailable", "Tailscale 媒體通道無法使用", "Медиа-канал Tailscale недоступен", "Tailscale メディア チャネルを利用できません", "Tailscale 미디어 채널을 사용할 수 없습니다", "Tailscale-Medienkanal nicht verfügbar", "Canal multimédia Tailscale indisponible", "Canal multimedia de Tailscale no disponible", "Canal de mídia do Tailscale indisponível", "Tailscale medya kanalı kullanılamıyor", "ערוץ המדיה של Tailscale אינו זמין"}},
+  {"未知的 tailnet 对端", {"未知的 tailnet 对端", "Unknown tailnet peer", "未知的 tailnet 對端", "Неизвестный узел tailnet", "不明な tailnet ピア", "알 수 없는 tailnet 피어", "Unbekannter Tailnet-Peer", "Pair tailnet inconnu", "Par de tailnet desconocido", "Par do tailnet desconhecido", "Bilinmeyen tailnet eşi", "עמית tailnet לא מוכר"}},
 };
 
 struct NamedTranslation { const char* name; const char* literal; };
@@ -1086,6 +1098,18 @@ inline constexpr NamedTranslation kNamedTranslations[] = {
   {"signaling_proxy", "HTTP 代理"},
   {"signaling_proxy_hint", "proxy:8080（留空直连）"},
   {"signaling_proxy_invalid", "代理地址无效。请输入网络管理员提供的 HTTP 代理，例如 proxy.example:8080。"},
+  {"tailscale_settings", "Tailscale 内嵌网络"},
+  {"tailscale_enable", "启用 Tailscale（tsnet 用户态）"},
+  {"tailscale_hostname", "Tailscale 主机名"},
+  {"tailscale_auth_key", "Tailscale Auth Key"},
+  {"tailscale_hint", "无需安装 Tailscale 或创建 TUN 虚拟网卡；两端需加入同一 tailnet，填对方 tailnet 地址即可连接。"},
+  {"tailscale_disabled", "Tailscale 未启用"},
+  {"tailscale_starting", "正在加入 tailnet…"},
+  {"tailscale_running", "已加入 tailnet"},
+  {"tailscale_error", "Tailscale 错误"},
+  {"tailscale_not_ready", "Tailscale 未就绪"},
+  {"tailscale_media_unavailable", "Tailscale 媒体通道不可用"},
+  {"tailscale_peer_unknown", "未知的 tailnet 对端"},
 };
 inline constexpr const char* kSlintLiterals[] = {
   "此端口已被占用，",
@@ -1348,6 +1372,9 @@ inline constexpr const char* kSlintLiterals[] = {
   "连接模式",
   "仅 ID 连接",
   "ID/IP 双模式",
+  "Tailscale 未就绪",
+  "Tailscale 媒体通道不可用",
+  "未知的 tailnet 对端",
 };
 }  // namespace detail
 
@@ -1710,7 +1737,19 @@ inline constexpr const char* kSlintLiterals[] = {
   X(wayland_share_ended) \
   X(signaling_proxy) \
   X(signaling_proxy_hint) \
-  X(signaling_proxy_invalid)
+  X(signaling_proxy_invalid) \
+  X(tailscale_settings) \
+  X(tailscale_enable) \
+  X(tailscale_hostname) \
+  X(tailscale_auth_key) \
+  X(tailscale_hint) \
+  X(tailscale_disabled) \
+  X(tailscale_starting) \
+  X(tailscale_running) \
+  X(tailscale_error) \
+  X(tailscale_not_ready) \
+  X(tailscale_media_unavailable) \
+  X(tailscale_peer_unknown)
 
 }  // namespace localization
 }  // namespace crossdesk

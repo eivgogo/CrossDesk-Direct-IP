@@ -42,6 +42,8 @@ struct Session {
   std::string password, error, observed_host_key;
   bool incoming = false;
   uint64_t epoch = 0, receive_seq = 0, send_seq = 0;
+  // Virtual loopback UDP port reserved in the embedded Tailscale helper.
+  unsigned tailnet_udp_port = 0;
   std::chrono::steady_clock::time_point deadline;
   MiniRtcPeerPtr* peer = nullptr;  // Only published/cleared by the manager.
   std::atomic<bool> closing{false}, authorized{false}, ready{false},
@@ -74,10 +76,12 @@ class SessionManager {
     std::function<void(const SessionPtr&)> attached, connected, closed;
     std::function<void(const std::string&)> error, diagnostic;
   };
-  SessionManager(std::filesystem::path directory, Hooks hooks);
+  SessionManager(std::filesystem::path directory, Hooks hooks,
+                 TailnetRouter* tailnet = nullptr);
   // Outgoing-only. The caller owns the registered peer and closes it after
   // draining the manager, with the returned Session still alive for callbacks.
-  SessionManager(MiniRtcPeerPtr* controller_peer, Hooks hooks);
+  SessionManager(MiniRtcPeerPtr* controller_peer, Hooks hooks,
+                 TailnetRouter* tailnet = nullptr);
   ~SessionManager();
   Identity& identity() { return identity_; }
   // Refreshed by Tick; UI and listener maintenance share the same snapshot.
@@ -122,6 +126,7 @@ class SessionManager {
             int retry_after = 0);
   bool CanBindListeners();
   void RefreshListeners();
+  void RefreshTailnetListener();
   void ReplaceListener(const std::string& address, unsigned port, bool save,
                        bool allow_fallback = false);
   void RetireListener(uint64_t id);
@@ -130,6 +135,7 @@ class SessionManager {
   MiniRtcPeerPtr* controller_peer_ = nullptr;
   Identity identity_;
   Hooks hooks_;
+  TailnetRouter* tailnet_ = nullptr;
   Transport transport_;
   std::vector<Interface> interfaces_;
   std::map<uint64_t, SessionPtr> sessions_;
@@ -152,6 +158,14 @@ class SessionManager {
     unsigned port;
   };
   std::map<std::string, Listener> listeners_;
+  struct TailnetListener {
+    uint64_t id = 0;
+    unsigned local_port = 0;
+    unsigned public_port = 0;
+    std::string error;
+  };
+  TailnetListener tailnet_listener_;
+  std::chrono::steady_clock::time_point tailnet_attempt_{};
   std::map<std::string, ListenerIssue> listener_errors_, listener_warnings_;
   uint64_t epoch_ = 1;
 #ifdef _WIN32

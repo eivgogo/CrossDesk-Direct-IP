@@ -67,7 +67,24 @@ bool GuiRuntime::PrepareUnattendedLan() {
 }
 #endif
 
+void GuiRuntime::ApplyTailscaleSettings() {
+  if (!tailscale_) tailscale_ = std::make_unique<TailscaleBridge>();
+  TailscaleConfig config;
+  config.enabled = config_center_->IsTailscaleEnabled();
+  config.hostname = config_center_->GetTailscaleHostname();
+  if (config.hostname.empty()) config.hostname = tailscale_->DefaultHostname();
+  config.auth_key = config_center_->GetTailscaleAuthKey();
+  config.control_url = config_center_->GetTailscaleControlUrl();
+  const auto directory = path_manager_->GetConfigPath() / "tailscale";
+  tailscale_->Configure(config, directory, directory / "bridge.log");
+}
+
+void GuiRuntime::TickTailscale() {
+  if (tailscale_ && !stopping_) tailscale_->Poll();
+}
+
 void GuiRuntime::InitializeLan() {
+  ApplyTailscaleSettings();
   if (stopping_ || lan_ || !config_center_->IsIpDirectEnabled()) return;
 #if defined(__linux__) && !defined(__OHOS__)
   if (HeadlessConsole::Instance().active()) return;
@@ -182,13 +199,14 @@ void GuiRuntime::InitializeLan() {
   };
   try {
     lan_ = std::make_unique<lan::SessionManager>(
-        LanDirectory(), std::move(hooks));
+        LanDirectory(), std::move(hooks), tailscale_.get());
   } catch (const std::exception& error) {
     lan_error_ = error.what();
     LOG_ERROR("LAN initialization failed: {}", error.what());
   }
 }
 void GuiRuntime::ApplyLanSettings() {
+  ApplyTailscaleSettings();
   if (unattended_host_) return;  // The host loop coordinates listener ownership.
 #ifdef _WIN32
   // First-time provisioning copied the current credentials. Switch the live
@@ -220,6 +238,7 @@ bool GuiRuntime::LanAvailable() const {
   return lan_ && !lan_stopping_ && !stopping_;
 }
 void GuiRuntime::TickLan() {
+  TickTailscale();
   if (lan_) lan_->Tick();
   if (lan_ && lan_stopping_ && lan_->Quiescent()) {
     // Drain async authentication, media preparation and callbacks before
@@ -324,6 +343,7 @@ void GuiRuntime::BeginShutdown() {
   shutdown_report_at_ =
       std::chrono::steady_clock::now() + std::chrono::seconds(5);
   if (lan_) lan_->Stop();
+  if (tailscale_) tailscale_->Stop();
   CloseAllRemoteSessions();
   RestoreHostDisplayResolutions(true);
 }

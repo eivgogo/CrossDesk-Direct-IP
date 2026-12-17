@@ -68,7 +68,9 @@ GuiRuntime::GuiRuntime()
 #endif
             return devices_.ReleaseRemoteMouseButtons(id, mask)
                        ? InputOutcome::applied : InputOutcome::failed;
-          }) {}
+          }) {
+  tailscale_ = std::make_unique<TailscaleBridge>();
+}
 
 GuiRuntime::~GuiRuntime() {
   {
@@ -84,6 +86,7 @@ GuiRuntime::~GuiRuntime() {
 #endif
   clipboard_.Shutdown();
   lan_.reset();
+  if (tailscale_) tailscale_->Stop();
   transfers_.Shutdown();
   WaitForSessionCleanup();
   RestoreHostDisplayResolutions(true);

@@ -181,6 +181,11 @@ inline int ApplyMainWindowStrings(
   strings.set_autostart(Text(localization::enable_autostart[language]));
   strings.set_daemon(Text(localization::enable_daemon[language]));
   strings.set_save_remote_previews(Text(localization::save_remote_previews[language]));
+  strings.set_tailscale_settings(Text(localization::tailscale_settings[language]));
+  strings.set_tailscale_enable(Text(localization::tailscale_enable[language]));
+  strings.set_tailscale_hostname(Text(localization::tailscale_hostname[language]));
+  strings.set_tailscale_auth_key(Text(localization::tailscale_auth_key[language]));
+  strings.set_tailscale_hint(Text(localization::tailscale_hint[language]));
   strings.set_unknown_platform(Text(localization::unknown_platform[language]));
   strings.set_privacy_local_unlock(Text(localization::privacy_local_unlock[language]));
   strings.set_auto_virtual_display(Text(localization::auto_virtual_display[language]));

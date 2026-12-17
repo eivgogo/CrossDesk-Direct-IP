@@ -221,6 +221,30 @@ function setup_targets()
         set_default(false)
         add_files("apps/desktop/tests/connection_status_protocol_test.cpp")
 
+    target("tailscale_bridge_test")
+        set_kind("binary")
+        set_default(false)
+        add_packages("cpp-httplib", "openssl3", "nlohmann_json")
+        add_includedirs("apps/desktop/src")
+        add_files("apps/desktop/tests/tailscale_bridge_test.cpp",
+            "apps/desktop/src/network/tailscale/tailscale_bridge.cpp")
+
+    target("minirtc_loopback_relay_test")
+        set_kind("binary")
+        set_default(false)
+        add_deps("minirtc")
+        add_packages("nlohmann_json")
+        add_includedirs("deps/submodules/minirtc/src/api")
+        add_files("apps/desktop/tests/minirtc_loopback_relay_test.cpp")
+
+    target("config_center_tailscale_test")
+        set_kind("binary")
+        set_default(false)
+        add_deps("config_center")
+        add_packages("nlohmann_json")
+        add_includedirs("apps/desktop/src", "deps/submodules/minirtc/src/api")
+        add_files("apps/desktop/tests/config_center_tailscale_test.cpp")
+
     target("video_callback_lifetime_test")
         set_kind("binary")
         set_default(false)
@@ -595,7 +619,7 @@ function setup_targets()
     target("config_center")
         set_kind("object")
         add_packages("nlohmann_json")
-        add_deps("rd_log", "autostart")
+        add_deps("rd_log", "autostart", "private_file")
         if is_os("linux") then
             add_deps("linux_runtime_daemon")
         elseif is_os("windows") then
@@ -719,9 +743,10 @@ function setup_targets()
         -- version and use fmt's supported runtime-parser fallback here.
         add_defines("FMT_CONSTEVAL=")
         add_packages("slint", {public = true})
-        add_packages("libyuv", "tinyfiledialogs", "openssl3", "libsdl3", "nlohmann_json", "asio", "websocketpp")
+        add_packages("libyuv", "tinyfiledialogs", "openssl3", "libsdl3", "nlohmann_json", "asio", "websocketpp", "cpp-httplib")
         add_defines("ASIO_STANDALONE")
         add_files("apps/desktop/src/network/lan/*.cpp")
+        add_files("apps/desktop/src/network/tailscale/*.cpp")
         if not is_config("CROSSDESK_PORTABLE", true) then
             add_defines("CROSSDESK_HAS_UPDATER=1", {public = true})
             add_deps("updater_core")
@@ -887,9 +912,23 @@ function setup_targets()
             add_includedirs("libs/wire/include")
     end
 
+    target("crossdesk_tailscaled")
+        set_kind("phony")
+        on_build(function(target)
+            -- The embedded Tailscale node is a small Go helper (tsnet, userspace
+            -- networking, no TUN). Build it next to the CrossDesk executable so
+            -- TailscaleBridge can launch it without a separate installation.
+            local bridge_dir = path.join(os.projectdir(), "apps/desktop/src/network/tailscale/bridge")
+            local helper_name = os.host() == "windows" and "crossdesk-tailscaled.exe" or "crossdesk-tailscaled"
+            local target_dir = path.absolute(target:targetdir())
+            local helper = path.join(target_dir, helper_name)
+            os.mkdir(target_dir)
+            os.vrunv("go", {"build", "-trimpath", "-ldflags", "-s -w", "-o", helper, "."}, {curdir = bridge_dir})
+        end)
+
     target("crossdesk")
         set_kind("binary")
-        add_deps("rd_log", "desktop_common", "gui", "single_instance")
+        add_deps("rd_log", "desktop_common", "gui", "single_instance", "crossdesk_tailscaled")
         if not is_config("CROSSDESK_PORTABLE", true) then
             add_deps("crossdesk_updater", {inherit = false})
         end

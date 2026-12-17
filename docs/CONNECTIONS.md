@@ -11,8 +11,11 @@
 | 方式 | 适合什么情况 | 连接前需要准备 |
 | --- | --- | --- |
 | IP 直连 | 电脑、手机或平板可通过局域网或 VPN 访问被控电脑 | 被控电脑开启 IP 直连，准备被控电脑的 IP 或域名、端口和该模式的密码 |
+| Tailscale 内嵌直连 | 两台电脑在不同 NAT 后，希望不安装 Tailscale、不创建 TUN 虚拟网卡即可打洞直连 | 两端在设置中启用 Tailscale 内嵌网络，填写主机名和 auth-key；控制端填写对方 tailnet 地址或主机名 |
 
 IP 直连不依赖信令服务器或中继，也不自动穿透公网路由器。Windows、macOS、Linux 普通桌面客户端可发起或接受连接；Android、iOS 和鸿蒙移动端可作为控制端。
+
+内嵌 Tailscale 使用 CrossDesk 自带的 tsnet 用户态节点，桌面端同时可作为被控端和控制端。配置步骤、端口和限制见 [内嵌 Tailscale](TAILSCALE.md)。
 
 <a id="42-ip-模式"></a>
 

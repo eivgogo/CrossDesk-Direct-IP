@@ -2149,6 +2149,11 @@ void GuiApplication::ResetSettingsUi(bool gallery_window) {
 #endif
   main->set_daemon_enabled(enable_daemon_);
   main->set_save_remote_previews(config_center_->IsSaveRemotePreviews());
+  main->set_tailscale_enabled(config_center_->IsTailscaleEnabled());
+  main->set_tailscale_hostname(UiText(config_center_->GetTailscaleHostname()));
+  main->set_tailscale_auth_key(UiText(config_center_->GetTailscaleAuthKey()));
+  main->set_tailscale_default_hostname(
+      UiText(tailscale_ ? tailscale_->DefaultHostname() : std::string()));
   main->set_desktop_realtime_rate_control(config_center_->IsDesktopRealtimeRateControlEnabled());
   main->set_clipboard_sync_enabled(config_center_->IsClipboardSyncEnabled());
   main->set_use_remote_cursor(config_center_->UseRemoteCursor());
@@ -3440,6 +3445,31 @@ void GuiApplication::Tick() {
   TickLocalHost();
 #endif
   TickLan();
+  if (ui_ && tailscale_) {
+    const auto& tailscale = tailscale_->status();
+    const int language = localization_language_index_;
+    std::string status;
+    std::string address;
+    if (tailscale.state == "running") {
+      status = localization::tailscale_running[language];
+      address = tailscale.ip;
+      if (tailscale.tcp_listen_port > 0) {
+        address += ":" + std::to_string(tailscale.tcp_listen_port);
+        status += " · " + address;
+      }
+    } else if (tailscale.state == "starting") {
+      status = localization::tailscale_starting[language];
+    } else if (tailscale.state == "error") {
+      status = std::string(localization::tailscale_error[language]) + ": " +
+               tailscale.error;
+    }
+    // Disabled/not-yet-configured state is conveyed by the toggle itself;
+    // no extra status line is shown.
+    for (const auto& window : {ui_->main, ui_->wall}) {
+      window->set_tailscale_status(UiText(status));
+      window->set_tailscale_address(UiText(address));
+    }
+  }
   TickControllerTrust();
   TickMicrophone();
   auto& lan_dialog = ui_->Window(ui_->wall->get_lan_open());
@@ -6830,6 +6860,31 @@ bool GuiApplication::PersistSettingsFromUi(bool gallery_window) {
   }
   if (config_center_->SetSaveRemotePreviews(main->get_save_remote_previews()) != 0) {
     LOG_ERROR("Failed to save remote preview preference");
+  }
+  {
+    const std::string tailscale_hostname(main->get_tailscale_hostname());
+    bool valid_hostname = tailscale_hostname.size() <= 63;
+    for (size_t i = 0; valid_hostname && i < tailscale_hostname.size(); ++i) {
+      const unsigned char c = static_cast<unsigned char>(tailscale_hostname[i]);
+      if (!std::isalnum(c) && c != '-') valid_hostname = false;
+    }
+    if (valid_hostname && !tailscale_hostname.empty() &&
+        (tailscale_hostname.front() == '-' || tailscale_hostname.back() == '-'))
+      valid_hostname = false;
+    if (!valid_hostname) {
+      main->set_settings_save_error(UiText(localization::Literal(
+          "Tailscale 主机名只能包含字母、数字和连字符，且不能以连字符开头或结尾。",
+          localization_language_index_)));
+      return false;
+    }
+    if (config_center_->SetTailscaleEnabled(main->get_tailscale_enabled()) != 0 ||
+        config_center_->SetTailscaleHostname(tailscale_hostname) != 0 ||
+        config_center_->SetTailscaleAuthKey(
+            std::string(main->get_tailscale_auth_key())) != 0) {
+      main->set_settings_save_error(UiText(localization::Literal(
+          "无法保存 Tailscale 设置，请重试。", localization_language_index_)));
+      return false;
+    }
   }
   reload_recent_connections_ = true;
 #if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
